@@ -231,21 +231,17 @@ class LoginRequest(BaseModel):
     password: str
 
 @app.post("/api/login")
-async def login(req: LoginRequest, response: Response):
+async def login(req: LoginRequest):
     if req.username == USERNAME and req.password == PASSWORD:
-        response.set_cookie(key="session_token", value="logged_in", httponly=True, max_age=86400)
-        return {"status": "success", "message": "Login effettuato."}
+        # Restituiamo un token semplice (in produzione, usa JWT!)
+        return {"status": "success", "token": "logged_in_secret_token", "message": "Login effettuato."}
     else:
         raise HTTPException(status_code=401, detail="Credenziali non valide.")
 
 @app.get("/api/check-auth")
 async def check_auth(request: Request):
-    token = request.cookies.get("session_token")
-    if token == "logged_in":
+    # Controlliamo l'header Authorization (inviato dal frontend)
+    auth_header = request.headers.get("Authorization")
+    if auth_header == "Bearer logged_in_secret_token":
         return {"authenticated": True}
     return {"authenticated": False}
-
-@app.post("/api/logout")
-async def logout(response: Response):
-    response.delete_cookie("session_token")
-    return {"status": "success"}

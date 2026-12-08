@@ -27,31 +27,34 @@
         <p id="error-msg" class="text-red-400 text-xs text-center mt-4 hidden"></p>
     </div>
 
-    <script>
-        document.getElementById('login-form').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const username = document.getElementById('username').value;
-            const password = document.getElementById('password').value;
-            const errorMsg = document.getElementById('error-msg');
+   <script>
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const username = document.getElementById('username').value;
+        const password = document.getElementById('password').value;
+        const errorMsg = document.getElementById('error-msg');
 
-            try {
-                const response = await fetch('/api/login', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ username, password })
-                });
+        try {
+            const response = await fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
 
-                if (response.ok) {
-                    window.location.href = '/'; // Reindirizza alla dashboard
-                } else {
-                    errorMsg.textContent = "Credenziali errate. Riprova.";
-                    errorMsg.classList.remove('hidden');
-                }
-            } catch (error) {
-                errorMsg.textContent = "Errore di connessione al server.";
+            if (response.ok) {
+                const data = await response.json();
+                // Salviamo il token nel sessionStorage del browser
+                sessionStorage.setItem('auth_token', data.token);
+                window.location.href = '/'; // Reindirizza alla dashboard
+            } else {
+                errorMsg.textContent = "Credenziali errate. Riprova.";
                 errorMsg.classList.remove('hidden');
             }
-        });
-    </script>
+        } catch (error) {
+            errorMsg.textContent = "Errore di connessione al server.";
+            errorMsg.classList.remove('hidden');
+        }
+    });
+</script>
 </body>
 </html>

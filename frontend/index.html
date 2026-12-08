@@ -1,13 +1,24 @@
 <!DOCTYPE html>
 <html lang="it">
 <head>
-   <!-- 
-<script>
+   <script>
+    // Controlla subito se l'utente è autenticato
     (async function checkAuth() {
         try {
-            const response = await fetch('/api/check-auth');
+            const token = sessionStorage.getItem('auth_token');
+            if (!token) {
+                window.location.href = '/login.html';
+                return;
+            }
+
+            // Verifica con il backend
+            const response = await fetch('/api/check-auth', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
             const data = await response.json();
+            
             if (!data.authenticated) {
+                sessionStorage.removeItem('auth_token');
                 window.location.href = '/login.html';
             }
         } catch (e) {
@@ -15,7 +26,6 @@
         }
     })();
 </script>
--->
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
