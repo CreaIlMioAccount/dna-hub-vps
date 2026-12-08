@@ -222,6 +222,174 @@ def quick_actions(req: ActionRequest):
     except Exception as e:
         return {"status": "error", "message": str(e)}
 
+import json
+
+PROJECTS_FILE = "/var/www/sala_di_controllo/dna_hub/backend/projects.json"
+
+@app.get("/api/projects")
+def get_projects():
+    try:
+        with open(PROJECTS_FILE, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        return data
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Errore lettura progetti: {str(e)}")
+
+@app.get("/api/projects/stats")
+def get_projects_stats():
+    try:
+        with open(PROJECTS_FILE, 'r', encoding='utf-8') as f:
+            projects = json.load(f)
+        
+        total = len(projects)
+        online = sum(1 for p in projects if p['status'] == 'Online')
+        developing = sum(1 for p in projects if p['status'] == 'In Sviluppo')
+        paused = sum(1 for p in projects if p['status'] == 'In Pausa')
+        
+        return {
+            "total": total,
+            "online": online,
+            "developing": developing,
+            "paused": paused,
+            "active_services": 6  # Placeholder, in futuro leggeremo i servizi reali
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Errore: {str(e)}")
+
+
+
+
+
+import json
+
+PROJECTS_FILE = "/var/www/sala_di_controllo/dna_hub/backend/projects.json"
+
+@app.get("/api/projects")
+def get_projects():
+    try:
+        with open(PROJECTS_FILE, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        return data
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Errore lettura progetti: {str(e)}")
+
+@app.get("/api/projects/stats")
+def get_projects_stats():
+    try:
+        with open(PROJECTS_FILE, 'r', encoding='utf-8') as f:
+            projects = json.load(f)
+        
+        total = len(projects)
+        online = sum(1 for p in projects if p['status'] == 'Online')
+        developing = sum(1 for p in projects if p['status'] == 'In Sviluppo')
+        paused = sum(1 for p in projects if p['status'] == 'In Pausa')
+        
+        return {
+            "total": total,
+            "online": online,
+            "developing": developing,
+            "paused": paused,
+            "active_services": 6
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Errore: {str(e)}")
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 # --- LOGIN ---
 USERNAME = "admin"
 PASSWORD = "DnaHub2026#Aruba"
@@ -245,3 +413,5 @@ async def check_auth(request: Request):
     if auth_header == "Bearer logged_in_secret_token":
         return {"authenticated": True}
     return {"authenticated": False}
+
+
