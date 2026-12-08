@@ -104,3 +104,34 @@ async function executeServiceAction(serviceName, action) {
         alert("❌ Errore di connessione al server.");
     }
 }
+
+// --- GESTIONE AZIONI RAPIDE ---
+
+async function executeQuickAction(action) {
+    const messages = {
+        "reboot": "⚠️ ATTENZIONE: Stai per riavviare l'intero VPS. Il pannello sarà offline per circa 30 secondi. Vuoi continuare?",
+        "clear_cache": "Vuoi pulire la cache dei pacchetti APT?",
+        "backup": "Vuoi creare un backup del progetto in /root/backup_dna_hub.tar.gz?",
+        "update": "Vuoi aggiornare la lista dei pacchetti di sistema (apt update)?"
+    };
+
+    if (!confirm(messages[action])) return;
+
+    try {
+        const response = await fetch('/api/quick-actions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: action })
+        });
+
+        const data = await response.json();
+        if (response.ok) {
+            alert(`✅ ${data.message}`);
+        } else {
+            alert(`❌ Errore: ${data.detail || data.message}`);
+        }
+    } catch (error) {
+        alert("❌ Errore di connessione al server.");
+    }
+}
+

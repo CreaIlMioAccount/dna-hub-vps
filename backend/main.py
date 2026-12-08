@@ -1,5 +1,6 @@
 from fastapi import FastAPI, HTTPException, Request, Response, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 import psutil
 import subprocess
@@ -80,12 +81,9 @@ def get_file_content(path: str):
     target_path = safe_path(path)
     if not os.path.isfile(target_path):
         raise HTTPException(status_code=400, detail="Non è un file.")
-    
-    # Blocca l'apertura dei file binari (immagini, zip, pdf, ecc.)
     ext = os.path.splitext(target_path)[1].lower()
     if ext in ['.jpg', '.jpeg', '.png', '.gif', '.zip', '.pdf', '.exe', '.tar', '.gz', '.mp4', '.mp3']:
         raise HTTPException(status_code=400, detail="Questo è un file binario. Non può essere aperto come testo.")
-
     try:
         with open(target_path, 'r', encoding='utf-8') as f:
             content = f.read()
@@ -152,12 +150,6 @@ async def upload_file(file: UploadFile = File(...), path: str = Form("")):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Errore di upload: {str(e)}")
 
-
-
-
-from fastapi.responses import FileResponse
-
-# --- API DOWNLOAD ---
 @app.get("/api/download")
 def download_file(path: str):
     target_path = safe_path(path)
@@ -165,7 +157,6 @@ def download_file(path: str):
         raise HTTPException(status_code=400, detail="Non è un file.")
     return FileResponse(target_path, filename=os.path.basename(target_path))
 
-# --- API RENAME ---
 class RenameItemRequest(BaseModel):
     path: str
     old_name: str
@@ -183,48 +174,53 @@ def rename_item(req: RenameItemRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Errore: {str(e)}")
 
-
-
-import subprocess
+# --- SERVIZI E AZIONI RAPIDE ---
 
 class ServiceRequest(BaseModel):
     service_name: str
+    action: str
 
 @app.post("/api/services")
 def manage_service(req: ServiceRequest):
-    # Per sicurezza, permettiamo solo comandi su servizi specifici
     allowed_services = ["nginx", "pm2-root", "postgresql"]
     if req.service_name not in allowed_services:
         raise HTTPException(status_code=403, detail="Servizio non autorizzato.")
-    
+    if req.action not in ["restart", "stop", "start"]:
+        raise HTTPException(status_code=400, detail="Azione non valida.")
     try:
-        # Esegue il comando systemctl
-        result = subprocess.run(
-            ["sudo", "systemctl", "restart", req.service_name], 
-            capture_output=True, text=True, timeout=15
-        )
+        result = subprocess.run(["sudo", "systemctl", req.action, req.service_name], capture_output=True, text=True, timeout=15)
         if result.returncode == 0:
-            return {"status": "success", "message": f"Servizio {req.service_name} riavviato."}
+            return {"status": "success", "message": f"Servizio {req.service_name} {req.action} eseguito."}
         else:
             return {"status": "error", "message": result.stderr}
     except Exception as e:
         return {"status": "error", "message": str(e)}
 
+class ActionRequest(BaseModel):
+    action: str
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+@app.post("/api/quick-actions")
+def quick_actions(req: ActionRequest):
+    commands = {
+        "reboot": ["sudo", "reboot"],
+        "clear_cache": ["sudo", "apt-get", "clean"],
+        "backup": ["sudo", "tar", "-czf", "/root/backup_dna_hub.tar.gz", "/var/www/sala_di_controllo/dna_hub"],
+        "update": ["sudo", "apt-get", "update"]
+    }
+    if req.action not in commands:
+        raise HTTPException(status_code=400, detail="Azione non valida.")
+    try:
+        result = subprocess.run(commands[req.action], capture_output=True, text=True, timeout=60)
+        if result.returncode == 0:
+            # Se il comando produce output, mostralo, altrimenti messaggio generico
+            msg = result.stdout if result.stdout.strip() else f"Azione '{req.action}' completata con successo."
+            return {"status": "success", "message": msg}
+        else:
+            return {"status": "error", "message": result.stderr}
+    except subprocess.TimeoutExpired:
+        return {"status": "error", "message": "Operazione troppo lunga (Timeout)."}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
 
 # --- LOGIN ---
 USERNAME = "admin"
