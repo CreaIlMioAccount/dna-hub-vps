@@ -263,20 +263,53 @@
                     </div>
                 </div>
 
-                <!-- 4. SEZIONE INFERIORE (Servizi, Risorse, Azioni) -->
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <!-- Servizi -->
-                    <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4">
-                        <div class="flex justify-between items-center mb-4">
-                            <h3 class="text-xs font-semibold text-white flex items-center gap-2"><i class="fa-solid fa-circle-check text-green-500"></i> Servizi principali</h3>
-                            <a href="#" class="text-[10px] text-blue-400 hover:underline">Gestisci servizi &rarr;</a>
-                        </div>
-                        <div class="space-y-3">
-                            <div class="flex justify-between items-center text-xs"><div class="flex items-center gap-2 text-slate-300"><i class="fa-solid fa-server"></i> Nginx</div><div class="flex items-center gap-3"><span class="bg-green-500/15 text-green-400 text-[10px] px-1.5 py-0.5 rounded font-medium">Attivo</span><div class="flex gap-1 text-slate-400"><i class="fa-solid fa-play cursor-pointer hover:text-green-400"></i><i class="fa-solid fa-stop cursor-pointer hover:text-red-400"></i></div></div></div>
-                            <div class="flex justify-between items-center text-xs"><div class="flex items-center gap-2 text-slate-300"><i class="fa-brands fa-node-js"></i> Node.js (dnahub)</div><div class="flex items-center gap-3"><span class="bg-green-500/15 text-green-400 text-[10px] px-1.5 py-0.5 rounded font-medium">Attivo</span><div class="flex gap-1 text-slate-400"><i class="fa-solid fa-play cursor-pointer hover:text-green-400"></i><i class="fa-solid fa-stop cursor-pointer hover:text-red-400"></i></div></div></div>
-                            <div class="flex justify-between items-center text-xs"><div class="flex items-center gap-2 text-slate-300"><i class="fa-solid fa-database"></i> PostgreSQL</div><div class="flex items-center gap-3"><span class="bg-green-500/15 text-green-400 text-[10px] px-1.5 py-0.5 rounded font-medium">Attivo</span><div class="flex gap-1 text-slate-400"><i class="fa-solid fa-play cursor-pointer hover:text-green-400"></i><i class="fa-solid fa-stop cursor-pointer hover:text-red-400"></i></div></div></div>
-                        </div>
+             <!-- 4. SEZIONE INFERIORE (Servizi, Risorse, Azioni) -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <!-- Servizi -->
+    <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-xs font-semibold text-white flex items-center gap-2"><i class="fa-solid fa-circle-check text-green-500"></i> Servizi principali</h3>
+            <a href="#" class="text-[10px] text-blue-400 hover:underline">Gestisci servizi &rarr;</a>
+        </div>
+        <div class="space-y-3">
+            <!-- Nginx -->
+            <div class="flex justify-between items-center text-xs">
+                <div class="flex items-center gap-2 text-slate-300"><i class="fa-solid fa-server"></i> Nginx</div>
+                <div class="flex items-center gap-3">
+                    <span id="status-nginx" class="bg-green-500/15 text-green-400 text-[10px] px-1.5 py-0.5 rounded font-medium">Attivo</span>
+                    <div class="flex gap-1 text-slate-400">
+                        <i class="fa-solid fa-play cursor-pointer hover:text-green-400" onclick="restartService('nginx')" title="Riavvia Nginx"></i>
+                        <i class="fa-solid fa-stop cursor-pointer hover:text-red-400" onclick="stopService('nginx')" title="Ferma Nginx"></i>
                     </div>
+                </div>
+            </div>
+            
+            <!-- Node.js -->
+            <div class="flex justify-between items-center text-xs">
+                <div class="flex items-center gap-2 text-slate-300"><i class="fa-brands fa-node-js"></i> Node.js (dnahub)</div>
+                <div class="flex items-center gap-3">
+                    <span id="status-pm2" class="bg-green-500/15 text-green-400 text-[10px] px-1.5 py-0.5 rounded font-medium">Attivo</span>
+                    <div class="flex gap-1 text-slate-400">
+                        <i class="fa-solid fa-play cursor-pointer hover:text-green-400" onclick="restartService('pm2-root')" title="Riavvia Node.js"></i>
+                        <i class="fa-solid fa-stop cursor-pointer hover:text-red-400" onclick="stopService('pm2-root')" title="Ferma Node.js"></i>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- PostgreSQL -->
+            <div class="flex justify-between items-center text-xs">
+                <div class="flex items-center gap-2 text-slate-300"><i class="fa-solid fa-database"></i> PostgreSQL</div>
+                <div class="flex items-center gap-3">
+                    <span id="status-postgresql" class="bg-green-500/15 text-green-400 text-[10px] px-1.5 py-0.5 rounded font-medium">Attivo</span>
+                    <div class="flex gap-1 text-slate-400">
+                        <i class="fa-solid fa-play cursor-pointer hover:text-green-400" onclick="restartService('postgresql')" title="Riavvia PostgreSQL"></i>
+                        <i class="fa-solid fa-stop cursor-pointer hover:text-red-400" onclick="stopService('postgresql')" title="Ferma PostgreSQL"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- (Il resto della sezione inferiore - Risorse e Azioni Rapide - rimane invariato) -->
                     <!-- Risorse -->
                     <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4">
                         <h3 class="text-xs font-semibold text-white flex items-center gap-2 mb-4"><i class="fa-solid fa-chart-pie text-blue-400"></i> Risorse (Real-time)</h3>

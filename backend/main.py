@@ -185,6 +185,30 @@ def rename_item(req: RenameItemRequest):
 
 
 
+import subprocess
+
+class ServiceRequest(BaseModel):
+    service_name: str
+
+@app.post("/api/services")
+def manage_service(req: ServiceRequest):
+    # Per sicurezza, permettiamo solo comandi su servizi specifici
+    allowed_services = ["nginx", "pm2-root", "postgresql"]
+    if req.service_name not in allowed_services:
+        raise HTTPException(status_code=403, detail="Servizio non autorizzato.")
+    
+    try:
+        # Esegue il comando systemctl
+        result = subprocess.run(
+            ["sudo", "systemctl", "restart", req.service_name], 
+            capture_output=True, text=True, timeout=15
+        )
+        if result.returncode == 0:
+            return {"status": "success", "message": f"Servizio {req.service_name} riavviato."}
+        else:
+            return {"status": "error", "message": result.stderr}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
 
 
 

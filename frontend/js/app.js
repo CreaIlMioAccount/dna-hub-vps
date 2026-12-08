@@ -66,3 +66,41 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 });
+
+// --- GESTIONE SERVIZI ---
+
+// Funzione per RIAVVIARE un servizio
+async function restartService(serviceName) {
+    if (!confirm(`Sei sicuro di voler riavviare il servizio "${serviceName}"?`)) return;
+    await executeServiceAction(serviceName, 'restart');
+}
+
+// Funzione per FERMARE un servizio
+async function stopService(serviceName) {
+    if (!confirm(`Sei sicuro di voler fermare il servizio "${serviceName}"?`)) return;
+    await executeServiceAction(serviceName, 'stop');
+}
+
+// Funzione generica che chiama il backend
+async function executeServiceAction(serviceName, action) {
+    try {
+        const response = await fetch('/api/services', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+                service_name: serviceName, 
+                action: action 
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+            alert(`✅ ${data.message}`);
+        } else {
+            alert(`❌ Errore: ${data.detail || data.message}`);
+        }
+    } catch (error) {
+        alert("❌ Errore di connessione al server.");
+    }
+}
