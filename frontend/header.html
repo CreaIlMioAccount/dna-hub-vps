@@ -1,0 +1,38 @@
+<header class="h-16 bg-[#181b26] border-b border-[#2a2e3f] flex items-center justify-between px-6 shrink-0 relative">
+    <!-- Titolo Pagina -->
+    <div class="flex items-center gap-3">
+        <i class="fa-solid fa-server text-slate-200 text-xl"></i>
+        <div>
+            <h2 class="text-lg font-semibold text-white leading-tight">VPS Manager</h2>
+            <p class="text-xs text-slate-400">Gestione completa della tua VPS: file, servizi, terminale, monitoraggio e automazioni.</p>
+        </div>
+    </div>
+
+    <!-- Azioni e Profilo -->
+    <div class="flex items-center gap-5">
+        <!-- Icone Notifiche e Aiuto -->
+        <button class="text-slate-400 hover:text-white transition-colors"><i class="fa-regular fa-bell text-lg"></i></button>
+        <button class="text-slate-400 hover:text-white transition-colors"><i class="fa-regular fa-circle-question text-lg"></i></button>
+        
+        <!-- Dropdown Profilo -->
+        <div class="relative" x-data="{ open: false }">
+            <button @click="open = !open" class="flex items-center gap-3 pl-5 border-l border-[#2a2e3f] cursor-pointer">
+                <div class="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-bold text-xs">
+                    A
+                </div>
+                <div class="text-left">
+                    <div class="text-xs font-semibold text-white flex items-center gap-1">
+                        Andrea <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                    </div>
+                    <div class="text-[10px] text-slate-400">Admin</div>
+                </div>
+            </button>
+            
+            <!-- Menu a tendina -->
+            <div x-show="open" @click.away="open = false" x-transition class="absolute right-0 mt-2 w-48 bg-[#1f2333] border border-[#2a2e3f] rounded-md shadow-xl py-1 z-50" style="display: none;">
+                <a href="#" class="block px-4 py-2 text-xs hover:bg-[#2a2e3f] text-white">Profilo</a>
+                <a href="#" class="block px-4 py-2 text-xs hover:bg-[#2a2e3f] text-red-400">Logout</a>
+            </div>
+        </div>
+    </div>
+</header>
