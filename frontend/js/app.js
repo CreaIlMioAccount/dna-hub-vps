@@ -104,7 +104,7 @@ function toggleProjectsSubmenu(forceOpen = null) {
 }
 
 function showMainSection(sectionId) {
-    ['view-dashboard', 'view-projects', 'view-vps', 'view-backup', 'view-services', 'view-knowledge'].forEach(id => {
+    ['view-dashboard', 'view-projects', 'view-vps', 'view-backup', 'view-services', 'view-knowledge', 'view-users', 'view-settings'].forEach(id => {
         document.getElementById(id)?.classList.add('hidden');
     });
     document.getElementById(sectionId)?.classList.remove('hidden');
@@ -127,6 +127,19 @@ function setHeaderInfo(title, subtitle, iconClass = 'fa-solid fa-server') {
     if (titleEl) titleEl.textContent = title;
     if (subtitleEl && subtitle !== undefined) subtitleEl.textContent = subtitle;
     if (iconEl && iconClass) iconEl.className = `${iconClass} text-slate-200 text-xl shrink-0`;
+}
+
+async function openSettingsSection(el = null) {
+    setActiveNav(el || document.getElementById('nav-settings'));
+    setHeaderInfo(
+        'Impostazioni',
+        'Configurazione generale, sicurezza, integrazioni, notifiche e backup.',
+        'fa-solid fa-gear'
+    );
+    showMainSection('view-settings');
+    if (typeof loadSettingsView === 'function') {
+        await loadSettingsView();
+    }
 }
 
 async function handleNavClick(target, el = null) {
@@ -167,6 +180,17 @@ async function handleNavClick(target, el = null) {
         return;
     }
 
+    if (target === 'users' || target === 'utenti' || target === 'utenti-e-accessi') {
+        showMainSection('view-users');
+        await loadUsersAccessView();
+        return;
+    }
+
+    if (target === 'settings' || target === 'impostazioni' || target === '#settings') {
+        await openSettingsSection(el);
+        return;
+    }
+
     if (target.startsWith('projects')) {
         setHeaderInfo(
             'Progetti',
@@ -190,6 +214,24 @@ async function handleNavClick(target, el = null) {
 
     alert(`Sezione "${el?.textContent?.trim() || target}" in preparazione.`);
 }
+
+document.addEventListener('DOMContentLoaded', () => {
+    setTimeout(() => {
+        const navSettings =
+            document.getElementById('nav-settings') ||
+            document.querySelector('#sidebar-container a[href*="settings"], #sidebar-container a[onclick*="settings"]') ||
+            Array.from(document.querySelectorAll('#sidebar-container a, #sidebar-container button'))
+                .find(el => el.textContent && el.textContent.trim().toLowerCase().includes('impostazioni'));
+
+        if (navSettings && !navSettings.dataset.settingsBound) {
+            navSettings.dataset.settingsBound = '1';
+            navSettings.addEventListener('click', async (e) => {
+                e.preventDefault();
+                await openSettingsSection(navSettings);
+            });
+        }
+    }, 400);
+});
 
 // --- GESTIONE SERVIZI ---
 async function restartService(serviceName) {
@@ -2176,3 +2218,1600 @@ document.addEventListener('keydown', (e) => {
         }
     }
 });
+
+// --- UTENTI E ACCESSI ---
+let uaUsers = [];
+let uaModules = [];
+let uaRoles = [];
+let uaInvites = [];
+let uaAccessLogs = [];
+let uaSelectedUserId = null;
+let uaMainTab = 'Utenti';
+let uaDetailTab = 'Permessi Modulari';
+let uaPage = 1;
+
+const UA_ROLE_BADGE_MAP = {
+    'Super Admin': 'bg-purple-500/20 text-purple-300 border border-purple-500/35',
+    'Admin': 'bg-slate-600/30 text-slate-200 border border-slate-500/40',
+    'Collaboratore': 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30',
+    'Cliente': 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+};
+
+const UA_PREDEFINED_ICONS = {
+    'Super Admin': { icon: 'fa-solid fa-crown', cls: 'bg-purple-500/20 text-purple-300 border-purple-500/30' },
+    'Admin': { icon: 'fa-solid fa-shield-halved', cls: 'bg-blue-500/20 text-blue-300 border-blue-500/30' },
+    'Collaboratore': { icon: 'fa-solid fa-user-group', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' },
+    'Cliente': { icon: 'fa-solid fa-user-tie', cls: 'bg-amber-500/20 text-amber-300 border-amber-500/30' }
+};
+
+function getUserInitials(name) {
+    const parts = (name || '').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return 'U';
+    if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function getUserAvatarClass(role) {
+    if (role === 'Super Admin') return 'bg-indigo-600 text-white';
+    if (role === 'Admin') return 'bg-sky-600 text-white';
+    if (role === 'Collaboratore') return 'bg-emerald-600 text-white';
+    return 'bg-amber-600 text-white';
+}
+
+async function loadUsersAccessView() {
+    setHeaderInfo(
+        'Utenti e Accessi',
+        'Gestione utenti, ruoli, permessi modulari e controllo accessi.',
+        'fa-solid fa-users-gear'
+    );
+
+    const q = document.getElementById('ua-search-input')?.value || '';
+    const role = document.getElementById('ua-filter-role')?.value || 'Tutti i ruoli';
+    const status = document.getElementById('ua-filter-status')?.value || 'Tutti gli stati';
+
+    const params = new URLSearchParams({ q, role, status });
+
+    try {
+        const res = await fetch(`/api/users-access?${params.toString()}`);
+        if (!res.ok) throw new Error('Errore HTTP');
+        const data = await res.json();
+
+        uaUsers = Array.isArray(data.users) ? data.users : [];
+        uaModules = Array.isArray(data.modules) ? data.modules : [];
+        uaRoles = Array.isArray(data.roles) ? data.roles : [];
+        uaInvites = Array.isArray(data.invites) ? data.invites : [];
+        uaAccessLogs = Array.isArray(data.access_logs) ? data.access_logs : [];
+
+        const st = data.stats || {};
+        const setEl = (id, val) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = val;
+        };
+        setEl('ua-kpi-total', st.total_users ?? 0);
+        setEl('ua-kpi-new', `+${st.new_this_month ?? 2} questo mese`);
+        setEl('ua-kpi-active', st.active_users ?? 0);
+        setEl('ua-kpi-active-pct', `${st.active_pct ?? 0}% del totale`);
+        setEl('ua-kpi-roles', st.roles_count ?? 4);
+        setEl('ua-kpi-roles-list', st.roles_summary || 'Super Admin, Admin, Collaboratore, Cliente');
+        setEl('ua-kpi-sessions', st.active_sessions ?? 0);
+    } catch (e) {
+        console.error('Errore caricamento utenti e accessi:', e);
+    }
+
+    renderUsersMainTabLayout();
+}
+
+function toggleUaFilterBar() {
+    const bar = document.getElementById('ua-filter-bar');
+    if (!bar) return;
+    bar.classList.toggle('hidden');
+    bar.classList.toggle('grid');
+}
+
+function selectUsersMainTab(tabName, btnEl = null) {
+    uaMainTab = tabName;
+    document.querySelectorAll('#ua-main-tabs .ua-main-tab').forEach(btn => {
+        const active = btn.dataset.uatab === tabName || btn === btnEl;
+        btn.classList.toggle('text-blue-400', active);
+        btn.classList.toggle('border-blue-500', active);
+        btn.classList.toggle('text-slate-400', !active);
+        btn.classList.toggle('border-transparent', !active);
+    });
+    renderUsersMainTabLayout();
+}
+
+function openSessionsTabForSelected() {
+    if (!uaSelectedUserId && uaUsers.length) {
+        uaSelectedUserId = uaUsers[0].id;
+    }
+    uaDetailTab = 'Sessioni Attive';
+    selectUsersMainTab('Utenti');
+}
+
+function renderUsersMainTabLayout() {
+    const secPanel = document.getElementById('ua-secondary-panel');
+    const grid = document.getElementById('ua-users-grid');
+
+    if (uaMainTab === 'Permessi Modulari') {
+        uaDetailTab = 'Permessi Modulari';
+    }
+
+    if (uaMainTab === 'Utenti' || uaMainTab === 'Permessi Modulari') {
+        secPanel?.classList.add('hidden');
+        grid?.classList.remove('hidden');
+        renderUsersAccessListsAndDetail();
+        return;
+    }
+
+    grid?.classList.add('hidden');
+    secPanel?.classList.remove('hidden');
+
+    if (!secPanel) return;
+
+    if (uaMainTab === 'Ruoli') {
+        secPanel.innerHTML = `
+            <h3 class="text-sm font-semibold text-white mb-3">Ruoli Predefiniti e Descrizione Accessi</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                ${uaRoles.map(r => {
+                    const meta = UA_PREDEFINED_ICONS[r.name] || { icon: 'fa-solid fa-user-shield', cls: 'bg-blue-500/20 text-blue-300 border-blue-500/30' };
+                    return `
+                        <div class="bg-[#141722] border border-[#2a2e3f] rounded-xl p-4 flex items-start gap-3">
+                            <div class="w-10 h-10 rounded-lg border flex items-center justify-center shrink-0 ${meta.cls}">
+                                <i class="${meta.icon}"></i>
+                            </div>
+                            <div>
+                                <div class="font-semibold text-white text-sm">${escapeHtml(r.name)}</div>
+                                <div class="text-slate-400 mt-1">${escapeHtml(r.description)}</div>
+                            </div>
+                        </div>
+                    `;
+                }).join('')}
+            </div>
+        `;
+    } else if (uaMainTab === 'Accessi e Log') {
+        secPanel.innerHTML = `
+            <h3 class="text-sm font-semibold text-white mb-3">Registro Accessi e Modifiche</h3>
+            <div class="divide-y divide-[#2a2e3f]/60 text-xs">
+                ${uaAccessLogs.length ? uaAccessLogs.map(log => `
+                    <div class="py-2.5 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-2 h-2 rounded-full shrink-0 ${log.status === 'warning' ? 'bg-amber-400' : log.status === 'info' ? 'bg-blue-400' : 'bg-emerald-400'}"></span>
+                            <span class="font-semibold text-white shrink-0">${escapeHtml(log.user)}</span>
+                            <span class="text-slate-300 truncate">${escapeHtml(log.event)}</span>
+                        </div>
+                        <span class="text-[11px] text-slate-400 shrink-0">${escapeHtml(log.time)}</span>
+                    </div>
+                `).join('') : '<div class="text-slate-500 py-4">Nessun log disponibile.</div>'}
+            </div>
+        `;
+    } else if (uaMainTab === 'Inviti') {
+        secPanel.innerHTML = `
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[#2a2e3f]">
+                <div>
+                    <h3 class="text-sm font-semibold text-white">Inviti Utenti</h3>
+                    <p class="text-xs text-slate-400">Registra un invito rapido per un nuovo collaboratore o cliente.</p>
+                </div>
+                <form onsubmit="submitAccessInvite(event)" class="flex flex-wrap gap-2 text-xs">
+                    <input id="ua-invite-email" type="email" required placeholder="nome@dominio.it"
+                        class="bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-1.5 text-white outline-none focus:border-blue-500">
+                    <select id="ua-invite-role"
+                        class="bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-2.5 py-1.5 text-white outline-none focus:border-blue-500">
+                        <option value="Collaboratore">Collaboratore</option>
+                        <option value="Admin">Admin</option>
+                        <option value="Cliente">Cliente</option>
+                    </select>
+                    <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg font-medium">
+                        Invia Invito
+                    </button>
+                </form>
+            </div>
+            <div class="space-y-2 text-xs">
+                ${uaInvites.length ? uaInvites.map(inv => `
+                    <div class="flex items-center justify-between bg-[#141722] border border-[#2a2e3f]/60 rounded-lg px-3.5 py-2.5">
+                        <div>
+                            <span class="font-medium text-white">${escapeHtml(inv.email)}</span>
+                            <span class="ml-2 text-[11px] text-slate-400">Ruolo: ${escapeHtml(inv.role)}</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span class="text-[11px] text-slate-400">${escapeHtml(inv.sent_at)}</span>
+                            <span class="bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] px-2 py-0.5 rounded-full">${escapeHtml(inv.status)}</span>
+                        </div>
+                    </div>
+                `).join('') : '<div class="text-slate-500 py-3">Nessun invito attivo.</div>'}
+            </div>
+        `;
+    }
+}
+
+function renderUsersAccessListsAndDetail() {
+    const tbody = document.getElementById('ua-users-tbody');
+    if (!tbody) return;
+
+    const pageSize = parseInt(document.getElementById('ua-page-size')?.value || '10', 10) || 10;
+    const total = uaUsers.length;
+
+    if (!total) {
+        uaSelectedUserId = null;
+        tbody.innerHTML = `<tr><td colspan="4" class="py-8 text-center text-slate-500">Nessun utente trovato.</td></tr>`;
+        renderUaPagination(0, pageSize);
+        renderUserAccessDetail(null);
+        return;
+    }
+
+    if (!uaSelectedUserId || !uaUsers.some(u => u.id === uaSelectedUserId)) {
+        uaSelectedUserId = uaUsers[0].id;
+    }
+
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    if (uaPage > totalPages) uaPage = totalPages;
+    const startIdx = (uaPage - 1) * pageSize;
+    const slice = uaUsers.slice(startIdx, startIdx + pageSize);
+
+    tbody.innerHTML = slice.map(u => {
+        const selected = u.id === uaSelectedUserId;
+        const roleBadge = UA_ROLE_BADGE_MAP[u.role] || 'bg-slate-500/20 text-slate-300 border border-slate-500/30';
+        const isActive = u.status === 'Attivo';
+        return `
+            <tr onclick="selectAccessUser('${escapeHtml(u.id)}')"
+                class="cursor-pointer transition-colors ${selected ? 'bg-blue-600/20' : 'hover:bg-white/5'}">
+                <td class="py-3 px-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 ${getUserAvatarClass(u.role)}">
+                            ${escapeHtml(getUserInitials(u.name))}
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-xs font-semibold text-white truncate">${escapeHtml(u.name)}</div>
+                            <div class="text-[11px] text-slate-400 truncate">${escapeHtml(u.email)}</div>
+                        </div>
+                    </div>
+                </td>
+                <td class="py-3 px-2 whitespace-nowrap">
+                    <span class="${roleBadge} text-[11px] px-2.5 py-0.5 rounded-md font-medium">${escapeHtml(u.role)}</span>
+                </td>
+                <td class="py-3 px-2 whitespace-nowrap">
+                    <span class="text-[11px] font-medium flex items-center gap-1.5 ${isActive ? 'text-emerald-400' : 'text-amber-400'}">
+                        <span class="w-1.5 h-1.5 rounded-full ${isActive ? 'bg-emerald-400' : 'bg-amber-400'}"></span>
+                        ${escapeHtml(u.status)}
+                    </span>
+                </td>
+                <td class="py-3 px-1 text-right text-slate-400">
+                    <button type="button" onclick="event.stopPropagation(); toggleSuspendAccessUser('${escapeHtml(u.id)}')" title="Sospendi / Riattiva"
+                        class="p-1 hover:text-white">
+                        <i class="fa-solid fa-ellipsis-vertical text-xs"></i>
+                    </button>
+                </td>
+            </tr>
+        `;
+    }).join('');
+
+    renderUaPagination(total, pageSize);
+    const currentUser = uaUsers.find(u => u.id === uaSelectedUserId) || slice[0];
+    renderUserAccessDetail(currentUser);
+}
+
+function renderUaPagination(total, pageSize) {
+    const labelEl = document.getElementById('ua-pagination-label');
+    const btnsEl = document.getElementById('ua-pagination-buttons');
+    if (!labelEl || !btnsEl) return;
+
+    if (!total) {
+        labelEl.textContent = 'Risultati: 0–0 di 0';
+        btnsEl.innerHTML = '';
+        return;
+    }
+
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const start = (uaPage - 1) * pageSize + 1;
+    const end = Math.min(total, uaPage * pageSize);
+    labelEl.textContent = `Risultati: ${start}–${end} di ${total}`;
+
+    let html = `<button type="button" onclick="goUaPage(${Math.max(1, uaPage - 1)})" class="w-6 h-6 rounded text-slate-400 hover:text-white hover:bg-[#1f2333] flex items-center justify-center"><i class="fa-solid fa-chevron-left text-[10px]"></i></button>`;
+    for (let p = 1; p <= totalPages; p++) {
+        const active = p === uaPage;
+        html += `<button type="button" onclick="goUaPage(${p})" class="w-6 h-6 rounded text-xs ${active ? 'bg-blue-600 text-white font-semibold' : 'text-slate-300 hover:bg-[#1f2333]'}">${p}</button>`;
+    }
+    html += `<button type="button" onclick="goUaPage(${Math.min(totalPages, uaPage + 1)})" class="w-6 h-6 rounded text-slate-400 hover:text-white hover:bg-[#1f2333] flex items-center justify-center"><i class="fa-solid fa-chevron-right text-[10px]"></i></button>`;
+    btnsEl.innerHTML = html;
+}
+
+function goUaPage(p) {
+    uaPage = p;
+    renderUsersAccessListsAndDetail();
+}
+
+function selectAccessUser(userId) {
+    uaSelectedUserId = userId;
+    renderUsersAccessListsAndDetail();
+}
+
+function setUserDetailTab(tabName) {
+    uaDetailTab = tabName;
+    const user = uaUsers.find(u => u.id === uaSelectedUserId);
+    renderUserAccessDetail(user || null);
+}
+
+function renderUaSwitch(userId, modKey, actionKey, checked) {
+    return `
+        <button type="button" role="switch" aria-checked="${checked ? 'true' : 'false'}"
+            onclick="toggleUserPermission('${escapeHtml(userId)}', '${escapeHtml(modKey)}', '${escapeHtml(actionKey)}')"
+            class="w-9 h-5 rounded-full transition-colors p-0.5 inline-flex items-center ${checked ? 'bg-blue-600 justify-end' : 'bg-slate-600/80 justify-start'}">
+            <span class="w-4 h-4 rounded-full bg-white shadow block"></span>
+        </button>
+    `;
+}
+
+function renderUserAccessDetail(user) {
+    const panel = document.getElementById('ua-detail-panel');
+    if (!panel) return;
+
+    if (!user) {
+        panel.innerHTML = `<div class="text-xs text-slate-500 py-12 text-center">Seleziona un utente per gestire ruoli e permessi.</div>`;
+        return;
+    }
+
+    const isActive = user.status === 'Attivo';
+    const roleBadge = UA_ROLE_BADGE_MAP[user.role] || 'bg-slate-500/20 text-slate-300 border border-slate-500/30';
+    const subtabs = [
+        { key: 'Permessi Modulari', icon: 'fa-solid fa-layer-group' },
+        { key: 'Dettagli', icon: 'fa-regular fa-id-card' },
+        { key: 'Sessioni Attive', icon: 'fa-solid fa-desktop' },
+        { key: 'Log Attività', icon: 'fa-regular fa-clipboard' }
+    ];
+
+    const subtabHtml = subtabs.map(st => {
+        const active = uaDetailTab === st.key;
+        return `
+            <button type="button" onclick="setUserDetailTab('${st.key}')"
+                class="px-3.5 py-2.5 text-xs font-medium border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${active ? 'text-blue-400 border-blue-500' : 'text-slate-400 hover:text-slate-200 border-transparent'}">
+                <i class="${st.icon}"></i> ${st.key}
+            </button>
+        `;
+    }).join('');
+
+    let bodyHtml = '';
+    if (uaDetailTab === 'Permessi Modulari') {
+        const perms = user.permissions || {};
+        const rowsHtml = uaModules.map(mod => {
+            const p = perms[mod.key] || { view: false, create: false, edit: false, delete: false };
+            return `
+                <tr class="border-t border-[#2a2e3f]/60">
+                    <td class="py-3 px-3 font-medium text-slate-200 flex items-center gap-2.5">
+                        <i class="${escapeHtml(mod.icon)} text-slate-400 w-4 text-center"></i>
+                        <span>${escapeHtml(mod.label)}</span>
+                    </td>
+                    <td class="py-3 px-2 text-center">${renderUaSwitch(user.id, mod.key, 'view', Boolean(p.view))}</td>
+                    <td class="py-3 px-2 text-center">${renderUaSwitch(user.id, mod.key, 'create', Boolean(p.create))}</td>
+                    <td class="py-3 px-2 text-center">${renderUaSwitch(user.id, mod.key, 'edit', Boolean(p.edit))}</td>
+                    <td class="py-3 px-2 text-center">${renderUaSwitch(user.id, mod.key, 'delete', Boolean(p.delete))}</td>
+                </tr>
+            `;
+        }).join('');
+
+        const roleOptionsHtml = ['Super Admin', 'Admin', 'Collaboratore', 'Cliente'].map(r =>
+            `<option value="${r}" ${user.role === r ? 'selected' : ''}>${r}</option>`
+        ).join('');
+
+        const activeRoleDef = uaRoles.find(r => r.name === user.role) || { description: 'Accesso configurato per il ruolo selezionato.' };
+
+        const predefinedListHtml = (uaRoles.length ? uaRoles : [
+            { name: 'Super Admin', description: 'Accesso totale al sistema.' },
+            { name: 'Admin', description: 'Gestisce progetti, VPS, servizi e knowledge.' },
+            { name: 'Collaboratore', description: 'Lavora sui progetti con permessi limitati.' },
+            { name: 'Cliente', description: 'Accesso ai propri progetti e documentazione.' }
+        ]).map(r => {
+            const meta = UA_PREDEFINED_ICONS[r.name] || { icon: 'fa-solid fa-user-shield', cls: 'bg-blue-500/20 text-blue-300 border-blue-500/30' };
+            return `
+                <div class="flex items-start gap-2.5">
+                    <div class="w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 text-xs ${meta.cls}">
+                        <i class="${meta.icon}"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="text-xs font-semibold text-white leading-tight">${escapeHtml(r.name)}</div>
+                        <div class="text-[11px] text-slate-400 leading-snug mt-0.5">${escapeHtml(r.description)}</div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        bodyHtml = `
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+                <div class="xl:col-span-8 bg-[#141722]/70 border border-[#2a2e3f]/70 rounded-xl overflow-hidden">
+                    <div class="px-4 py-3 border-b border-[#2a2e3f]/70 flex items-center gap-2 text-xs font-semibold text-white">
+                        <i class="fa-solid fa-layer-group text-slate-400"></i>
+                        <span>Permessi per Modulo</span>
+                        <i class="fa-solid fa-circle-info text-slate-500 text-[11px]"></i>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs">
+                            <thead class="text-slate-400 text-[11px]">
+                                <tr>
+                                    <th class="py-2.5 px-3 text-left font-medium">Modulo</th>
+                                    <th class="py-2.5 px-2 text-center font-medium">Visualizza</th>
+                                    <th class="py-2.5 px-2 text-center font-medium">Crea</th>
+                                    <th class="py-2.5 px-2 text-center font-medium">Modifica</th>
+                                    <th class="py-2.5 px-2 text-center font-medium">Elimina</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${rowsHtml}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="xl:col-span-4 space-y-4">
+                    <div class="bg-[#141722]/70 border border-[#2a2e3f]/70 rounded-xl p-4 space-y-3 text-xs">
+                        <div class="font-semibold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-crown text-amber-400"></i> Ruolo e Accesso
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1.5">Ruolo attuale</label>
+                            <select onchange="changeUserRoleInline('${escapeHtml(user.id)}', this.value)"
+                                class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-blue-500">
+                                ${roleOptionsHtml}
+                            </select>
+                        </div>
+                        <div class="bg-blue-500/10 border border-blue-500/25 rounded-lg p-2.5 text-[11px] text-blue-200 flex items-start gap-2">
+                            <i class="fa-solid fa-circle-info text-blue-400 mt-0.5 shrink-0"></i>
+                            <span>${escapeHtml(activeRoleDef.description)}</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-[#141722]/70 border border-[#2a2e3f]/70 rounded-xl p-4 space-y-3 text-xs">
+                        <div class="font-semibold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-shield-halved text-slate-400"></i> Ruoli Predefiniti
+                        </div>
+                        <div class="space-y-3">
+                            ${predefinedListHtml}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    } else if (uaDetailTab === 'Dettagli') {
+        bodyHtml = `
+            <div class="bg-[#141722]/70 border border-[#2a2e3f]/70 rounded-xl p-4 space-y-3 text-xs">
+                <div class="flex justify-between py-1.5 border-b border-[#2a2e3f]/50">
+                    <span class="text-slate-400">Email</span>
+                    <span class="text-white font-medium">${escapeHtml(user.email)}</span>
+                </div>
+                <div class="flex justify-between py-1.5 border-b border-[#2a2e3f]/50">
+                    <span class="text-slate-400">Reparto / Progetto</span>
+                    <span class="text-slate-200">${escapeHtml(user.department || '—')}</span>
+                </div>
+                <div class="flex justify-between py-1.5 border-b border-[#2a2e3f]/50">
+                    <span class="text-slate-400">Telefono</span>
+                    <span class="text-slate-200">${escapeHtml(user.phone || '—')}</span>
+                </div>
+                <div class="pt-1">
+                    <span class="text-slate-400 block mb-1">Note</span>
+                    <p class="text-slate-300 bg-[#0f111a] border border-[#2a2e3f] rounded-lg p-3">${escapeHtml(user.notes || 'Nessuna nota registrata.')}</p>
+                </div>
+            </div>
+        `;
+    } else if (uaDetailTab === 'Sessioni Attive') {
+        const sessions = Array.isArray(user.sessions) ? user.sessions : [];
+        bodyHtml = `
+            <div class="bg-[#141722]/70 border border-[#2a2e3f]/70 rounded-xl p-4 space-y-2.5 text-xs">
+                ${sessions.length ? sessions.map(s => `
+                    <div class="flex items-center justify-between gap-3 bg-[#0f111a] border border-[#2a2e3f] rounded-lg p-3">
+                        <div>
+                            <div class="font-semibold text-white">${escapeHtml(s.device)}</div>
+                            <div class="text-[11px] text-slate-400">IP: ${escapeHtml(s.ip)} • ${escapeHtml(s.location)} • ${escapeHtml(s.last_active)}</div>
+                        </div>
+                        <button type="button" onclick="revokeSession('${escapeHtml(user.id)}', '${escapeHtml(s.id)}')"
+                            class="px-2.5 py-1 rounded bg-red-500/15 hover:bg-red-500/25 text-red-400 border border-red-500/30 text-[11px]">
+                            Revoca
+                        </button>
+                    </div>
+                `).join('') : '<div class="text-slate-500 py-4 text-center">Nessuna sessione attiva per questo utente.</div>'}
+            </div>
+        `;
+    } else {
+        bodyHtml = `
+            <div class="bg-[#141722]/70 border border-[#2a2e3f]/70 rounded-xl p-4 space-y-2.5 text-xs">
+                ${uaAccessLogs.slice(0, 6).map(log => `
+                    <div class="flex items-center justify-between gap-2 py-1.5 border-b border-[#2a2e3f]/40 last:border-b-0">
+                        <span class="text-slate-200">${escapeHtml(log.event)}</span>
+                        <span class="text-[11px] text-slate-400 shrink-0">${escapeHtml(log.time)}</span>
+                    </div>
+                `).join('')}
+            </div>
+        `;
+    }
+
+    panel.innerHTML = `
+        <div class="flex flex-wrap items-start justify-between gap-4">
+            <div class="flex items-center gap-3.5 min-w-0">
+                <div class="w-12 h-12 rounded-full flex items-center justify-center text-base font-bold shrink-0 ${getUserAvatarClass(user.role)}">
+                    ${escapeHtml(getUserInitials(user.name))}
+                </div>
+                <div class="min-w-0">
+                    <h3 class="text-lg font-bold text-white leading-tight truncate">${escapeHtml(user.name)}</h3>
+                    <div class="text-xs text-slate-400 truncate">${escapeHtml(user.email)}</div>
+                    <div class="flex flex-wrap items-center gap-2 mt-1.5">
+                        <span class="${roleBadge} text-[11px] px-2.5 py-0.5 rounded-md font-medium">${escapeHtml(user.role)}</span>
+                        <span class="${isActive ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'} text-[11px] px-2.5 py-0.5 rounded-full font-medium flex items-center gap-1.5">
+                            <span class="w-1.5 h-1.5 rounded-full ${isActive ? 'bg-emerald-400' : 'bg-amber-400'}"></span>
+                            ${escapeHtml(user.status)}
+                        </span>
+                        <span class="text-[11px] text-slate-400 flex items-center gap-1 ml-1">
+                            <i class="fa-regular fa-clock"></i> Ultimo accesso: ${escapeHtml(user.last_access || 'Mai')}
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="openUserModal('${escapeHtml(user.id)}')"
+                    class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium px-3.5 py-2 rounded-lg flex items-center gap-2 transition-colors">
+                    <i class="fa-solid fa-pen text-xs"></i> Modifica Utente
+                </button>
+                <button type="button" onclick="deleteAccessUser('${escapeHtml(user.id)}', '${escapeHtml(user.name)}')" title="Elimina utente"
+                    class="w-9 h-9 rounded-lg bg-[#1f2333] hover:bg-red-500/20 border border-[#2a2e3f] text-slate-300 hover:text-red-400 flex items-center justify-center transition-colors">
+                    <i class="fa-solid fa-ellipsis-vertical text-xs"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="flex gap-2 border-b border-[#2a2e3f] overflow-x-auto">
+            ${subtabHtml}
+        </div>
+
+        ${bodyHtml}
+    `;
+}
+
+async function toggleUserPermission(userId, modKey, actionKey) {
+    const user = uaUsers.find(u => u.id === userId);
+    if (!user) return;
+    user.permissions = user.permissions || {};
+    user.permissions[modKey] = user.permissions[modKey] || { view: false, create: false, edit: false, delete: false };
+    user.permissions[modKey][actionKey] = !user.permissions[modKey][actionKey];
+    renderUserAccessDetail(user);
+
+    try {
+        await fetch('/api/users-access/permissions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: userId, permissions: user.permissions })
+        });
+    } catch (e) {
+        console.error('Errore salvataggio permesso:', e);
+    }
+}
+
+async function changeUserRoleInline(userId, newRole) {
+    try {
+        const res = await fetch('/api/users-access/users/update', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: userId, role: newRole, apply_role_template: true })
+        });
+        if (res.ok) {
+            await loadUsersAccessView();
+        }
+    } catch (e) {
+        console.error('Errore cambio ruolo:', e);
+    }
+}
+
+async function toggleSuspendAccessUser(userId) {
+    const user = uaUsers.find(u => u.id === userId);
+    if (!user) return;
+    const nextStatus = user.status === 'Attivo' ? 'Sospeso' : 'Attivo';
+    try {
+        const res = await fetch('/api/users-access/users/update', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: userId, status: nextStatus })
+        });
+        if (res.ok) {
+            await loadUsersAccessView();
+        }
+    } catch (e) {}
+}
+
+function openUserModal(editId = null) {
+    const modal = document.getElementById('user-access-modal');
+    const titleEl = document.getElementById('ua-modal-title');
+    const form = document.getElementById('ua-user-form');
+    if (!modal || !form) return;
+
+    form.reset();
+    document.getElementById('ua-edit-id').value = '';
+
+    if (editId) {
+        const u = uaUsers.find(item => item.id === editId);
+        if (!u) return;
+        if (titleEl) titleEl.innerHTML = `<i class="fa-solid fa-pen text-blue-400"></i> Modifica Utente`;
+        document.getElementById('ua-edit-id').value = u.id;
+        document.getElementById('ua-form-name').value = u.name || '';
+        document.getElementById('ua-form-email').value = u.email || '';
+        document.getElementById('ua-form-role').value = u.role || 'Collaboratore';
+        document.getElementById('ua-form-status').value = u.status || 'Attivo';
+        document.getElementById('ua-form-department').value = u.department || '';
+        document.getElementById('ua-form-phone').value = u.phone || '';
+        document.getElementById('ua-form-notes').value = u.notes || '';
+    } else {
+        if (titleEl) titleEl.innerHTML = `<i class="fa-solid fa-user-plus text-blue-400"></i> Nuovo Utente`;
+    }
+
+    modal.classList.remove('hidden');
+}
+
+function closeUserModal() {
+    document.getElementById('user-access-modal')?.classList.add('hidden');
+}
+
+async function submitUserForm(event) {
+    event.preventDefault();
+    const editId = document.getElementById('ua-edit-id').value.trim();
+    const payload = {
+        id: editId || undefined,
+        name: document.getElementById('ua-form-name').value.trim(),
+        email: document.getElementById('ua-form-email').value.trim(),
+        role: document.getElementById('ua-form-role').value,
+        status: document.getElementById('ua-form-status').value,
+        department: document.getElementById('ua-form-department').value.trim(),
+        phone: document.getElementById('ua-form-phone').value.trim(),
+        notes: document.getElementById('ua-form-notes').value.trim()
+    };
+
+    const endpoint = editId ? '/api/users-access/users/update' : '/api/users-access/users';
+
+    try {
+        const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok || data.status === 'error') {
+            alert(`❌ Errore: ${data.detail || data.message || 'Operazione fallita'}`);
+            return;
+        }
+        if (data.user && data.user.id) {
+            uaSelectedUserId = data.user.id;
+        }
+        closeUserModal();
+        await loadUsersAccessView();
+    } catch (e) {
+        alert('❌ Errore di connessione durante il salvataggio utente.');
+    }
+}
+
+async function deleteAccessUser(userId, name) {
+    if (!confirm(`Vuoi eliminare l'utente "${name}"?`)) return;
+    try {
+        const res = await fetch('/api/users-access/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: userId })
+        });
+        if (res.ok) {
+            if (uaSelectedUserId === userId) uaSelectedUserId = null;
+            await loadUsersAccessView();
+        }
+    } catch (e) {}
+}
+
+async function revokeSession(userId, sessionId) {
+    if (!confirm('Vuoi revocare questa sessione attiva?')) return;
+    try {
+        const res = await fetch('/api/users-access/sessions/revoke', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: userId, session_id: sessionId })
+        });
+        if (res.ok) {
+            await loadUsersAccessView();
+        }
+    } catch (e) {}
+}
+
+async function submitAccessInvite(event) {
+    event.preventDefault();
+    const email = document.getElementById('ua-invite-email')?.value.trim();
+    const role = document.getElementById('ua-invite-role')?.value || 'Collaboratore';
+    if (!email) return;
+
+    try {
+        const res = await fetch('/api/users-access/invites', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, role })
+        });
+        if (res.ok) {
+            document.getElementById('ua-invite-email').value = '';
+            await loadUsersAccessView();
+        }
+    } catch (e) {}
+}
+
+// --- STATO E APPLICAZIONE SEZIONE IMPOSTAZIONI ---
+const SETTINGS_TABS = [
+  { key: "Generale", icon: "fa-solid fa-gear" },
+  { key: "Sicurezza", icon: "fa-solid fa-shield-halved" },
+  { key: "Integrazioni", icon: "fa-solid fa-layer-group" },
+  { key: "Notifiche", icon: "fa-solid fa-bell" },
+  { key: "Sistema", icon: "fa-solid fa-sliders" },
+  { key: "Manutenzione", icon: "fa-solid fa-screwdriver-wrench" },
+  { key: "Dati e Backup", icon: "fa-solid fa-database" },
+];
+
+const GENERAL_SUBTABS = [
+  { key: "Profilo e Account", icon: "fa-regular fa-user" },
+  { key: "Aspetto e Tema", icon: "fa-solid fa-palette" },
+  { key: "Preferenze", icon: "fa-solid fa-sliders" },
+  { key: "Informazioni Azienda", icon: "fa-regular fa-building" },
+  { key: "Lingua e Fuso Orario", icon: "fa-solid fa-globe" },
+];
+
+let settingsState = null;
+let settingsSnapshot = null;
+let settingsKpis = null;
+let settingsSysInfo = null;
+let activeSettingsTab = "Generale";
+let activeGeneralSubtab = "Profilo e Account";
+let editingIntegrationId = null;
+
+function escHtml(val) {
+  return String(val ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function applyAppearanceSettings(appearance = {}) {
+  const theme = appearance.theme === "light" ? "light" : "dark";
+  const accent = ["blue", "emerald", "purple"].includes(appearance.accent) ? appearance.accent : "blue";
+
+  document.documentElement.setAttribute("data-theme", theme);
+  document.documentElement.setAttribute("data-accent", accent);
+
+  let styleEl = document.getElementById("dna-theme-overrides");
+  if (!styleEl) {
+    styleEl = document.createElement("style");
+    styleEl.id = "dna-theme-overrides";
+    document.head.appendChild(styleEl);
+  }
+
+  const accents = {
+    blue:    { bg: "#2563eb", hover: "#1d4ed8", text: "#60a5fa" },
+    emerald: { bg: "#059669", hover: "#047857", text: "#34d399" },
+    purple:  { bg: "#7c3aed", hover: "#6d28d9", text: "#a78bfa" },
+  };
+  const ac = accents[accent];
+
+  let css = `
+    .bg-blue-600 { background-color: ${ac.bg} !important; }
+    .hover\\:bg-blue-700:hover, .hover\\:bg-blue-500:hover { background-color: ${ac.hover} !important; }
+    .text-blue-400 { color: ${ac.text} !important; }
+  `;
+
+  if (theme === "light") {
+    css += `
+      html[data-theme="light"] body { background-color: #f1f5f9 !important; color: #0f172a !important; }
+      html[data-theme="light"] aside,
+      html[data-theme="light"] header,
+      html[data-theme="light"] .rounded-xl,
+      html[data-theme="light"] .rounded-2xl { background-color: #ffffff !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
+      html[data-theme="light"] input,
+      html[data-theme="light"] select,
+      html[data-theme="light"] textarea { background-color: #ffffff !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
+      html[data-theme="light"] .text-white,
+      html[data-theme="light"] .text-slate-100,
+      html[data-theme="light"] .text-slate-200 { color: #0f172a !important; }
+      html[data-theme="light"] .text-slate-300,
+      html[data-theme="light"] .text-slate-400 { color: #475569 !important; }
+      html[data-theme="light"] .bg-blue-600,
+      html[data-theme="light"] .bg-blue-600 * { color: #ffffff !important; }
+    `;
+  }
+
+  styleEl.textContent = css;
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  try {
+    const res = await fetch("/api/settings");
+    if (res.ok) {
+      const data = await res.json();
+      if (data.settings?.appearance) {
+        applyAppearanceSettings(data.settings.appearance);
+      }
+    }
+  } catch (e) {}
+});
+
+async function loadSettingsView() {
+  const container = document.getElementById("view-settings");
+  if (!container) return;
+
+  try {
+    const res = await fetch("/api/settings");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+
+    settingsState = data.settings;
+    settingsSnapshot = JSON.parse(JSON.stringify(data.settings));
+    settingsKpis = data.kpis || {};
+    settingsSysInfo = data.system_info || {};
+
+    applyAppearanceSettings(settingsState.appearance || {});
+    renderSettingsKpis();
+    renderSettingsTabs();
+    renderSettingsTabContent();
+    bindSettingsFooterActions();
+  } catch (err) {
+    console.error("Errore caricamento impostazioni:", err);
+  }
+}
+
+function renderSettingsKpis() {
+  const el = document.getElementById("settings-kpis");
+  if (!el || !settingsKpis) return;
+
+  const cards = [
+    {
+      icon: "fa-solid fa-gear text-slate-300",
+      label: "Configurazione",
+      value: settingsKpis.config_status || "Completa",
+      valueClass: settingsKpis.config_ok !== false ? "text-emerald-400" : "text-amber-400",
+      rightBadge: settingsKpis.config_ok !== false ? '<i class="fa-solid fa-check text-emerald-400 text-sm"></i>' : "",
+    },
+    {
+      icon: "fa-solid fa-lock text-amber-400",
+      label: "Sicurezza",
+      value: settingsKpis.security_status || "Attiva",
+      valueClass: "text-emerald-400",
+      rightBadge: "",
+    },
+    {
+      icon: "fa-solid fa-layer-group text-sky-400",
+      label: "Integrazioni",
+      value: `${settingsKpis.integrations_connected ?? 6} collegate`,
+      valueClass: "text-sky-400",
+      rightBadge: "",
+    },
+    {
+      icon: "fa-regular fa-envelope text-emerald-400",
+      label: "Notifiche",
+      value: settingsKpis.notifications_status || "Attive",
+      valueClass: "text-emerald-400",
+      rightBadge: "",
+    },
+    {
+      icon: "fa-solid fa-database text-purple-400",
+      label: "Backup Config.",
+      value: settingsKpis.backup_status || "Automatico",
+      valueClass: "text-purple-400",
+      rightBadge: "",
+    },
+  ];
+
+  el.innerHTML = cards.map((c) => `
+    <div class="rounded-2xl border border-slate-800/90 bg-slate-900/80 px-4 py-3.5 flex items-center gap-3.5">
+      <div class="h-10 w-10 rounded-xl bg-slate-800/90 border border-slate-700/60 flex items-center justify-center shrink-0">
+        <i class="${c.icon}"></i>
+      </div>
+      <div class="min-w-0 flex-1">
+        <div class="text-xs text-slate-400 truncate">${c.label}</div>
+        <div class="text-sm font-semibold ${c.valueClass} mt-0.5 truncate">${escHtml(c.value)}</div>
+      </div>
+      ${c.rightBadge}
+    </div>
+  `).join("");
+}
+
+function renderSettingsTabs() {
+  const el = document.getElementById("settings-main-tabs");
+  if (!el) return;
+
+  el.innerHTML = SETTINGS_TABS.map((t) => {
+    const active = activeSettingsTab === t.key;
+    return `
+      <button type="button" data-stab="${escHtml(t.key)}"
+        class="settings-tab-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium transition ${
+          active
+            ? "bg-blue-600 text-white shadow-md shadow-blue-600/20"
+            : "text-slate-400 hover:text-white hover:bg-slate-800/70"
+        }">
+        <i class="${t.icon} text-xs"></i>
+        <span>${escHtml(t.key)}</span>
+      </button>
+    `;
+  }).join("");
+
+  el.querySelectorAll(".settings-tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      syncFormInputsToState();
+      activeSettingsTab = btn.dataset.stab;
+      renderSettingsTabs();
+      renderSettingsTabContent();
+    });
+  });
+}
+
+function renderSwitchRow({ id, title, desc, checked, onChangeAttr = "" }) {
+  return `
+    <div class="flex items-center justify-between gap-4 py-3 border-b border-slate-800/70 last:border-b-0">
+      <div class="min-w-0">
+        <div class="text-sm font-medium text-slate-100">${escHtml(title)}</div>
+        <div class="text-xs text-slate-400 mt-0.5">${escHtml(desc)}</div>
+      </div>
+      <label class="relative inline-flex items-center cursor-pointer shrink-0">
+        <input id="${escHtml(id)}" type="checkbox" ${checked ? "checked" : ""} ${onChangeAttr} class="sr-only peer">
+        <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:bg-blue-600 transition-colors"></div>
+        <div class="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white transition-transform peer-checked:translate-x-5"></div>
+      </label>
+    </div>
+  `;
+}
+
+function renderIntegrationsListHtml() {
+  const items = settingsState.integrations || [];
+  return items.map((it) => {
+    const badge = it.connected
+      ? `<span class="px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Collegato</span>`
+      : `<span class="px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700">Non collegato</span>`;
+
+    return `
+      <div class="flex items-center justify-between gap-3 py-2.5 border-b border-slate-800/70 last:border-b-0">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="h-9 w-9 rounded-lg bg-slate-800 border border-slate-700/70 flex items-center justify-center text-slate-200 shrink-0">
+            <i class="${escHtml(it.icon || "fa-solid fa-plug")}"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="text-sm font-medium text-white truncate">${escHtml(it.name)}</div>
+            <div class="text-xs text-slate-400 truncate">${escHtml(it.subtitle || "")}</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          ${badge}
+          <button type="button" onclick="openIntegrationModal('${escHtml(it.id)}')"
+            title="Configura ${escHtml(it.name)}"
+            class="h-8 w-8 rounded-lg border border-slate-700/80 bg-slate-800/70 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition">
+            <i class="fa-solid fa-gear text-xs"></i>
+          </button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function renderGeneralSubpanel() {
+  const prof = settingsState.profile || {};
+  const appCfg = settingsState.appearance || {};
+  const pref = settingsState.preferences || {};
+  const comp = settingsState.company || {};
+  const loc = settingsState.locale || {};
+
+  if (activeGeneralSubtab === "Profilo e Account") {
+    return `
+      <div class="rounded-2xl border border-slate-800/90 bg-slate-900/80 p-6 space-y-5">
+        <div class="flex items-center gap-3">
+          <div class="h-9 w-9 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center">
+            <i class="fa-regular fa-user"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-semibold text-white">Profilo e Account</h3>
+            <p class="text-xs text-slate-400">Gestisci i tuoi dati personali e le impostazioni dell'account.</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-800/80 bg-slate-950/50 p-4">
+          <div class="flex items-center gap-4">
+            <div class="h-14 w-14 rounded-full bg-blue-600 text-white font-semibold text-lg flex items-center justify-center shrink-0">
+              ${escHtml(prof.avatar_text || "A")}
+            </div>
+            <div>
+              <div class="text-base font-semibold text-white">${escHtml((prof.first_name || "") + " " + (prof.last_name || ""))}</div>
+              <div class="text-xs text-slate-400">${escHtml(prof.email || "")}</div>
+              <div class="flex items-center gap-2 mt-1.5">
+                <span class="px-2.5 py-0.5 rounded-md text-xs font-medium bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">${escHtml(prof.role || "Super Admin")}</span>
+                <span class="px-2.5 py-0.5 rounded-md text-xs font-medium bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">${escHtml(prof.status || "Account attivo")}</span>
+              </div>
+            </div>
+          </div>
+          <button type="button" onclick="cycleAvatarInitials()"
+            class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-xs font-medium text-slate-200 transition">
+            <i class="fa-solid fa-camera"></i>
+            <span>Cambia avatar</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">Nome</label>
+            <input id="set-prof-first" type="text" value="${escHtml(prof.first_name || "")}"
+              class="w-full rounded-xl border border-slate-700/80 bg-slate-950/80 px-3.5 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none">
+          </div>
+          <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">Cognome</label>
+            <input id="set-prof-last" type="text" value="${escHtml(prof.last_name || "")}"
+              class="w-full rounded-xl border border-slate-700/80 bg-slate-950/80 px-3.5 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none">
+          </div>
+          <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">Email</label>
+            <input id="set-prof-email" type="email" value="${escHtml(prof.email || "")}"
+              class="w-full rounded-xl border border-slate-700/80 bg-slate-950/80 px-3.5 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none">
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="block text-xs font-medium text-slate-300">Password</label>
+          <div class="flex items-center gap-3">
+            <div class="relative flex-1">
+              <input id="set-prof-pwd-preview" type="password" readonly value="••••••••••••"
+                class="w-full rounded-xl border border-slate-800 bg-slate-950/70 px-3.5 py-2.5 pr-10 text-sm text-slate-300">
+              <button type="button" onclick="togglePwdPreview()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white">
+                <i id="pwd-eye-icon" class="fa-regular fa-eye"></i>
+              </button>
+            </div>
+            <button type="button" onclick="openPasswordModal()"
+              class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-sm font-medium text-slate-200 transition shrink-0">
+              <i class="fa-solid fa-key text-xs"></i>
+              <span>Cambia password</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  if (activeGeneralSubtab === "Aspetto e Tema") {
+    return `
+      <div class="rounded-2xl border border-slate-800/90 bg-slate-900/80 p-6 space-y-5">
+        <h3 class="text-base font-semibold text-white">Aspetto e Tema</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">Tema interfaccia</label>
+            <select id="set-app-theme" onchange="syncFormInputsToState(); applyAppearanceSettings(settingsState.appearance)" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white">
+              <option value="dark" ${appCfg.theme !== "light" ? "selected" : ""}>Scuro (DNA Dark)</option>
+              <option value="light" ${appCfg.theme === "light" ? "selected" : ""}>Chiaro</option>
+            </select>
+          </div>
+          <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">Colore accento</label>
+            <select id="set-app-accent" onchange="syncFormInputsToState(); applyAppearanceSettings(settingsState.appearance)" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white">
+              <option value="blue" ${appCfg.accent === "blue" ? "selected" : ""}>Blu DNA</option>
+              <option value="emerald" ${appCfg.accent === "emerald" ? "selected" : ""}>Smeraldo</option>
+              <option value="purple" ${appCfg.accent === "purple" ? "selected" : ""}>Viola</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          ${renderSwitchRow({ id: "set-app-compact", title: "Densità compatta", desc: "Riduce i margini interni per mostrare più righe e card.", checked: !!appCfg.compact_ui })}
+          ${renderSwitchRow({ id: "set-app-anim", title: "Animazioni interfaccia", desc: "Abilita transizioni fluide tra viste, tab e modali.", checked: appCfg.animations !== false })}
+        </div>
+      </div>
+    `;
+  }
+
+  if (activeGeneralSubtab === "Preferenze") {
+    return `
+      <div class="rounded-2xl border border-slate-800/90 bg-slate-900/80 p-6 space-y-5">
+        <h3 class="text-base font-semibold text-white">Preferenze Operative</h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">Sezione iniziale</label>
+            <select id="set-pref-tab" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white">
+              <option value="dashboard" ${pref.default_tab === "dashboard" ? "selected" : ""}>Dashboard</option>
+              <option value="projects" ${pref.default_tab === "projects" ? "selected" : ""}>Progetti</option>
+              <option value="vps" ${pref.default_tab === "vps" ? "selected" : ""}>VPS Manager</option>
+              <option value="services" ${pref.default_tab === "services" ? "selected" : ""}>Servizi</option>
+            </select>
+          </div>
+          <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">Aggiornamento metriche (sec)</label>
+            <input id="set-pref-refresh" type="number" min="2" max="60" value="${escHtml(pref.stats_refresh_sec ?? 5)}"
+              class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white">
+          </div>
+          <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">Righe predefinite tabelle</label>
+            <select id="set-pref-pagesize" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white">
+              <option value="10" ${(pref.table_page_size ?? 10) == 10 ? "selected" : ""}>10</option>
+              <option value="25" ${pref.table_page_size == 25 ? "selected" : ""}>25</option>
+              <option value="50" ${pref.table_page_size == 50 ? "selected" : ""}>50</option>
+            </select>
+          </div>
+        </div>
+        ${renderSwitchRow({ id: "set-pref-confirm", title: "Conferma azioni distruttive", desc: "Chiede conferma prima di eliminare progetti, file, certificati o utenti.", checked: pref.confirm_destructive !== false })}
+      </div>
+    `;
+  }
+
+  if (activeGeneralSubtab === "Informazioni Azienda") {
+    return `
+      <div class="rounded-2xl border border-slate-800/90 bg-slate-900/80 p-6 space-y-5">
+        <h3 class="text-base font-semibold text-white">Informazioni Azienda</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">Ragione sociale / Brand</label>
+            <input id="set-comp-name" type="text" value="${escHtml(comp.name || "")}"
+              class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white">
+          </div>
+          <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">Partita IVA</label>
+            <input id="set-comp-vat" type="text" value="${escHtml(comp.vat || "")}" placeholder="IT00000000000"
+              class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white">
+          </div>
+          <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">Dominio Hub</label>
+            <input id="set-comp-domain" type="text" value="${escHtml(comp.hub_domain || "")}"
+              class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white">
+          </div>
+          <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">Sede / Località</label>
+            <input id="set-comp-city" type="text" value="${escHtml(comp.city || "")}"
+              class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white">
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="rounded-2xl border border-slate-800/90 bg-slate-900/80 p-6 space-y-5">
+      <h3 class="text-base font-semibold text-white">Lingua e Fuso Orario</h3>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="space-y-1.5">
+          <label class="block text-xs font-medium text-slate-300">Lingua</label>
+          <select id="set-loc-lang" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white">
+            <option value="it" ${loc.language !== "en" ? "selected" : ""}>Italiano (IT)</option>
+            <option value="en" ${loc.language === "en" ? "selected" : ""}>English (EN)</option>
+          </select>
+        </div>
+        <div class="space-y-1.5">
+          <label class="block text-xs font-medium text-slate-300">Fuso orario</label>
+          <select id="set-loc-tz" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white">
+            <option value="Europe/Rome" ${loc.timezone === "Europe/Rome" ? "selected" : ""}>Europe/Rome (CET/CEST)</option>
+            <option value="UTC" ${loc.timezone === "UTC" ? "selected" : ""}>UTC</option>
+          </select>
+        </div>
+        <div class="space-y-1.5">
+          <label class="block text-xs font-medium text-slate-300">Formato data</label>
+          <select id="set-loc-date" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white">
+            <option value="DD/MM/YYYY" ${loc.date_format === "DD/MM/YYYY" ? "selected" : ""}>DD/MM/YYYY</option>
+            <option value="YYYY-MM-DD" ${loc.date_format === "YYYY-MM-DD" ? "selected" : ""}>YYYY-MM-DD</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderSettingsTabContent() {
+  const el = document.getElementById("settings-tab-content");
+  if (!el || !settingsState) return;
+
+  if (activeSettingsTab === "Generale") {
+    const quick = settingsState.quick || {};
+    const subnavHtml = GENERAL_SUBTABS.map((s) => {
+      const active = activeGeneralSubtab === s.key;
+      return `
+        <button type="button" data-gsub="${escHtml(s.key)}"
+          class="gsub-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-left transition ${
+            active ? "bg-blue-600 text-white shadow-sm" : "text-slate-300 hover:bg-slate-800/70 hover:text-white"
+          }">
+          <i class="${s.icon} text-xs w-4 text-center"></i>
+          <span>${escHtml(s.key)}</span>
+        </button>
+      `;
+    }).join("");
+
+    el.innerHTML = `
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <aside class="lg:col-span-3 rounded-2xl border border-slate-800/90 bg-slate-900/80 p-2.5 space-y-1">
+          ${subnavHtml}
+        </aside>
+        <div class="lg:col-span-9">
+          ${renderGeneralSubpanel()}
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <div class="rounded-2xl border border-slate-800/90 bg-slate-900/80 p-6 space-y-4">
+          <div>
+            <h3 class="text-base font-semibold text-white">Integrazioni e Servizi</h3>
+            <p class="text-xs text-slate-400">Configura i servizi esterni utilizzati da DNA Hub.</p>
+          </div>
+          <div>${renderIntegrationsListHtml()}</div>
+        </div>
+
+        <div class="rounded-2xl border border-slate-800/90 bg-slate-900/80 p-6 space-y-3">
+          <div>
+            <h3 class="text-base font-semibold text-white">Impostazioni Rapide</h3>
+            <p class="text-xs text-slate-400">Configurazioni principali del sistema.</p>
+          </div>
+          <div>
+            ${renderSwitchRow({ id: "q-maint", title: "Modalità manutenzione", desc: "Sospende temporaneamente l'accesso alla piattaforma.", checked: !!quick.maintenance_mode })}
+            ${renderSwitchRow({ id: "q-log", title: "Log di sistema", desc: "Registra le attività principali degli utenti.", checked: quick.system_logging !== false })}
+            ${renderSwitchRow({ id: "q-bkp", title: "Backup automatico configurazione", desc: "Salva periodicamente la configurazione di DNA Hub.", checked: quick.auto_config_backup !== false })}
+            ${renderSwitchRow({ id: "q-email", title: "Notifiche email", desc: "Ricevi avvisi su backup, servizi e attività di sistema.", checked: quick.email_notifications !== false })}
+            ${renderSwitchRow({ id: "q-dark", title: "Tema scuro (Default)", desc: "Interfaccia in modalità scura.", checked: quick.dark_theme !== false })}
+          </div>
+        </div>
+      </div>
+    `;
+
+    el.querySelectorAll(".gsub-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        syncFormInputsToState();
+        activeGeneralSubtab = btn.dataset.gsub;
+        renderSettingsTabContent();
+      });
+    });
+    return;
+  }
+
+  if (activeSettingsTab === "Sicurezza") {
+    const sec = settingsState.security || {};
+    el.innerHTML = `
+      <div class="rounded-2xl border border-slate-800/90 bg-slate-900/80 p-6 space-y-5">
+        <h3 class="text-base font-semibold text-white">Sicurezza e Controllo Accessi</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">Timeout sessione (minuti)</label>
+            <input id="set-sec-timeout" type="number" min="5" max="1440" value="${escHtml(sec.session_timeout_min ?? 120)}"
+              class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white">
+          </div>
+          <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">Tentativi login massimi</label>
+            <input id="set-sec-attempts" type="number" min="3" max="20" value="${escHtml(sec.max_login_attempts ?? 5)}"
+              class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white">
+          </div>
+        </div>
+        <div class="space-y-1.5">
+          <label class="block text-xs font-medium text-slate-300">IP consentiti (uno per riga o separati da virgola, vuoto = tutti)</label>
+          <textarea id="set-sec-ip" rows="3" placeholder="81.127.84.109"
+            class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white">${escHtml(sec.ip_allowlist || "")}</textarea>
+        </div>
+        ${renderSwitchRow({ id: "set-sec-2fa", title: "Autenticazione a due fattori (2FA)", desc: "Richiede verifica aggiuntiva per gli account amministrativi.", checked: !!sec.enforce_2fa })}
+      </div>
+    `;
+    return;
+  }
+
+  if (activeSettingsTab === "Integrazioni") {
+    el.innerHTML = `
+      <div class="rounded-2xl border border-slate-800/90 bg-slate-900/80 p-6 space-y-4">
+        <h3 class="text-base font-semibold text-white">Gestione Integrazioni Esterni</h3>
+        <p class="text-xs text-slate-400">Clicca sull'icona ingranaggio per configurare stato, API key o endpoint.</p>
+        <div>${renderIntegrationsListHtml()}</div>
+      </div>
+    `;
+    return;
+  }
+
+  if (activeSettingsTab === "Notifiche") {
+    const n = settingsState.notifications || {};
+    el.innerHTML = `
+      <div class="rounded-2xl border border-slate-800/90 bg-slate-900/80 p-6 space-y-5">
+        <h3 class="text-base font-semibold text-white">Avvisi e Soglie Risorse</h3>
+        <div>
+          ${renderSwitchRow({ id: "set-not-deploy", title: "Avvisi Deploy Progetti", desc: "Notifica al completamento o fallimento di un deploy.", checked: n.notify_deploy !== false })}
+          ${renderSwitchRow({ id: "set-not-bkp", title: "Avvisi Backup", desc: "Notifica quando viene creato o fallisce un backup.", checked: n.notify_backup !== false })}
+          ${renderSwitchRow({ id: "set-not-svc", title: "Servizi VPS fermi", desc: "Segnala quando un servizio systemd o PM2 risulta non attivo.", checked: n.notify_service_down !== false })}
+          ${renderSwitchRow({ id: "set-not-ssl", title: "Scadenza certificati SSL", desc: "Avvisa prima della scadenza dei certificati Let's Encrypt.", checked: n.notify_ssl_expiry !== false })}
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+          <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">Soglia allarme CPU (%)</label>
+            <input id="set-not-cpu" type="number" min="50" max="100" value="${escHtml(n.cpu_alert_threshold ?? 85)}"
+              class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white">
+          </div>
+          <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">Soglia allarme RAM (%)</label>
+            <input id="set-not-ram" type="number" min="50" max="100" value="${escHtml(n.ram_alert_threshold ?? 90)}"
+              class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white">
+          </div>
+          <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">Webhook URL (opzionale)</label>
+            <input id="set-not-webhook" type="text" value="${escHtml(n.webhook_url || "")}" placeholder="https://hooks..."
+              class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white">
+          </div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (activeSettingsTab === "Sistema") {
+    const info = settingsSysInfo || {};
+    el.innerHTML = `
+      <div class="rounded-2xl border border-slate-800/90 bg-slate-900/80 p-6 space-y-4">
+        <h3 class="text-base font-semibold text-white">Informazioni di Sistema</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+          <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+            <div class="text-xs text-slate-400">Hostname Server</div>
+            <div class="font-medium text-white mt-1">${escHtml(info.hostname || "Server-DNA")}</div>
+          </div>
+          <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+            <div class="text-xs text-slate-400">Versione Python Backend</div>
+            <div class="font-medium text-white mt-1">${escHtml(info.python_version || "3.x")}</div>
+          </div>
+          <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+            <div class="text-xs text-slate-400">Directory Applicazioni</div>
+            <div class="font-mono text-xs text-slate-200 mt-1">${escHtml(info.base_dir || "/var/www")}</div>
+          </div>
+          <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+            <div class="text-xs text-slate-400">Directory Backend & JSON</div>
+            <div class="font-mono text-xs text-slate-200 mt-1">${escHtml(info.backend_dir || "")}</div>
+          </div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (activeSettingsTab === "Manutenzione") {
+    const maint = settingsState.maintenance || {};
+    const quick = settingsState.quick || {};
+    el.innerHTML = `
+      <div class="rounded-2xl border border-slate-800/90 bg-slate-900/80 p-6 space-y-5">
+        <h3 class="text-base font-semibold text-white">Manutenzione Piattaforma</h3>
+        ${renderSwitchRow({ id: "set-maint-active", title: "Modalità manutenzione attiva", desc: "Blocca le operazioni standard indicando un avviso di manutenzione.", checked: !!quick.maintenance_mode })}
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="md:col-span-2 space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">Messaggio di manutenzione</label>
+            <input id="set-maint-msg" type="text" value="${escHtml(maint.maintenance_message || "")}"
+              class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white">
+          </div>
+          <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">Conservazione log (giorni)</label>
+            <input id="set-maint-days" type="number" min="7" max="365" value="${escHtml(maint.log_retention_days ?? 30)}"
+              class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white">
+          </div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  el.innerHTML = `
+    <div class="rounded-2xl border border-slate-800/90 bg-slate-900/80 p-6 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h3 class="text-base font-semibold text-white">Dati e Backup Configurazione</h3>
+          <p class="text-xs text-slate-400">Ultimo stato backup: <span class="text-slate-200 font-medium">${escHtml(settingsState.last_backup_at || "Automatico attivo")}</span></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button type="button" onclick="runSettingsBackupNow()"
+            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium transition">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+            <span>Crea backup ora</span>
+          </button>
+          <button type="button" onclick="resetSettingsToDefault()"
+            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-sm font-medium transition">
+            <i class="fa-solid fa-rotate-left"></i>
+            <span>Ripristina default</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function syncFormInputsToState() {
+  if (!settingsState) return;
+  const g = (id) => document.getElementById(id);
+
+  if (g("set-prof-first")) settingsState.profile.first_name = g("set-prof-first").value;
+  if (g("set-prof-last")) settingsState.profile.last_name = g("set-prof-last").value;
+  if (g("set-prof-email")) settingsState.profile.email = g("set-prof-email").value;
+
+  if (g("set-app-theme")) settingsState.appearance.theme = g("set-app-theme").value;
+  if (g("set-app-accent")) settingsState.appearance.accent = g("set-app-accent").value;
+  if (g("set-app-compact")) settingsState.appearance.compact_ui = g("set-app-compact").checked;
+  if (g("set-app-anim")) settingsState.appearance.animations = g("set-app-anim").checked;
+
+  if (g("set-pref-tab")) settingsState.preferences.default_tab = g("set-pref-tab").value;
+  if (g("set-pref-refresh")) settingsState.preferences.stats_refresh_sec = Number(g("set-pref-refresh").value || 5);
+  if (g("set-pref-pagesize")) settingsState.preferences.table_page_size = Number(g("set-pref-pagesize").value || 10);
+  if (g("set-pref-confirm")) settingsState.preferences.confirm_destructive = g("set-pref-confirm").checked;
+
+  if (g("set-comp-name")) settingsState.company.name = g("set-comp-name").value;
+  if (g("set-comp-vat")) settingsState.company.vat = g("set-comp-vat").value;
+  if (g("set-comp-domain")) settingsState.company.hub_domain = g("set-comp-domain").value;
+  if (g("set-comp-city")) settingsState.company.city = g("set-comp-city").value;
+
+  if (g("set-loc-lang")) settingsState.locale.language = g("set-loc-lang").value;
+  if (g("set-loc-tz")) settingsState.locale.timezone = g("set-loc-tz").value;
+  if (g("set-loc-date")) settingsState.locale.date_format = g("set-loc-date").value;
+
+  if (g("q-maint")) settingsState.quick.maintenance_mode = g("q-maint").checked;
+  if (g("set-maint-active")) settingsState.quick.maintenance_mode = g("set-maint-active").checked;
+  if (g("q-log")) settingsState.quick.system_logging = g("q-log").checked;
+  if (g("q-bkp")) settingsState.quick.auto_config_backup = g("q-bkp").checked;
+  if (g("q-email")) settingsState.quick.email_notifications = g("q-email").checked;
+  if (g("q-dark")) settingsState.quick.dark_theme = g("q-dark").checked;
+
+  if (g("set-sec-timeout")) settingsState.security.session_timeout_min = Number(g("set-sec-timeout").value || 120);
+  if (g("set-sec-attempts")) settingsState.security.max_login_attempts = Number(g("set-sec-attempts").value || 5);
+  if (g("set-sec-ip")) settingsState.security.ip_allowlist = g("set-sec-ip").value;
+  if (g("set-sec-2fa")) settingsState.security.enforce_2fa = g("set-sec-2fa").checked;
+
+  if (g("set-not-deploy")) settingsState.notifications.notify_deploy = g("set-not-deploy").checked;
+  if (g("set-not-bkp")) settingsState.notifications.notify_backup = g("set-not-bkp").checked;
+  if (g("set-not-svc")) settingsState.notifications.notify_service_down = g("set-not-svc").checked;
+  if (g("set-not-ssl")) settingsState.notifications.notify_ssl_expiry = g("set-not-ssl").checked;
+  if (g("set-not-cpu")) settingsState.notifications.cpu_alert_threshold = Number(g("set-not-cpu").value || 85);
+  if (g("set-not-ram")) settingsState.notifications.ram_alert_threshold = Number(g("set-not-ram").value || 90);
+  if (g("set-not-webhook")) settingsState.notifications.webhook_url = g("set-not-webhook").value;
+
+  if (g("set-maint-msg")) settingsState.maintenance.maintenance_message = g("set-maint-msg").value;
+  if (g("set-maint-days")) settingsState.maintenance.log_retention_days = Number(g("set-maint-days").value || 30);
+}
+
+function bindSettingsFooterActions() {
+  const btnSave = document.getElementById("btn-settings-save");
+  const btnCancel = document.getElementById("btn-settings-cancel");
+
+  if (btnSave && !btnSave.dataset.bound) {
+    btnSave.dataset.bound = "1";
+    btnSave.addEventListener("click", async () => {
+      syncFormInputsToState();
+      try {
+        const res = await fetch("/api/settings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(settingsState),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Errore salvataggio");
+        alert(data.message || "Impostazioni salvate.");
+        await loadSettingsView();
+      } catch (err) {
+        alert("Errore: " + err.message);
+      }
+    });
+  }
+
+  if (btnCancel && !btnCancel.dataset.bound) {
+    btnCancel.dataset.bound = "1";
+    btnCancel.addEventListener("click", () => {
+      if (settingsSnapshot) {
+        settingsState = JSON.parse(JSON.stringify(settingsSnapshot));
+        applyAppearanceSettings(settingsState.appearance || {});
+        renderSettingsTabContent();
+      }
+    });
+  }
+}
+
+function cycleAvatarInitials() {
+  const presets = ["A", "ADN", "DNA", "AD"];
+  const cur = (settingsState.profile.avatar_text || "A").toUpperCase();
+  const next = presets[(presets.indexOf(cur) + 1) % presets.length];
+  settingsState.profile.avatar_text = next;
+  renderSettingsTabContent();
+}
+
+function togglePwdPreview() {
+  const inp = document.getElementById("set-prof-pwd-preview");
+  const icon = document.getElementById("pwd-eye-icon");
+  if (!inp) return;
+  if (inp.type === "password") {
+    inp.type = "text";
+    inp.value = "Impostata in sicurezza (usa 'Cambia password')";
+    if (icon) icon.className = "fa-regular fa-eye-slash";
+  } else {
+    inp.type = "password";
+    inp.value = "••••••••••••";
+    if (icon) icon.className = "fa-regular fa-eye";
+  }
+}
+
+function openPasswordModal() {
+  const m = document.getElementById("modal-change-password");
+  if (!m) return;
+  document.getElementById("pwd-current").value = "";
+  document.getElementById("pwd-new").value = "";
+  document.getElementById("pwd-confirm").value = "";
+  m.classList.remove("hidden");
+  m.classList.add("flex");
+}
+
+function closePasswordModal() {
+  const m = document.getElementById("modal-change-password");
+  if (!m) return;
+  m.classList.add("hidden");
+  m.classList.remove("flex");
+}
+
+async function submitPasswordChange() {
+  const cur = document.getElementById("pwd-current").value;
+  const nw = document.getElementById("pwd-new").value;
+  const cf = document.getElementById("pwd-confirm").value;
+  if (nw !== cf) {
+    alert("La nuova password e la conferma non coincidono.");
+    return;
+  }
+  try {
+    const res = await fetch("/api/settings/password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ current_password: cur, new_password: nw }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Errore cambio password");
+    closePasswordModal();
+    alert(data.message || "Password aggiornata.");
+  } catch (err) {
+    alert("Errore: " + err.message);
+  }
+}
+
+function openIntegrationModal(id) {
+  const item = (settingsState.integrations || []).find((i) => i.id === id);
+  if (!item) return;
+  editingIntegrationId = id;
+  document.getElementById("modal-int-title").textContent = `Configura ${item.name}`;
+  document.getElementById("modal-int-subtitle").textContent = item.subtitle || "";
+  document.getElementById("modal-int-connected").checked = !!item.connected;
+  document.getElementById("modal-int-apikey").value = "";
+  document.getElementById("modal-int-endpoint").value = item.endpoint || "";
+  const m = document.getElementById("modal-integration");
+  m.classList.remove("hidden");
+  m.classList.add("flex");
+}
+
+function closeIntegrationModal() {
+  editingIntegrationId = null;
+  const m = document.getElementById("modal-integration");
+  if (!m) return;
+  m.classList.add("hidden");
+  m.classList.remove("flex");
+}
+
+async function saveIntegrationModal() {
+  if (!editingIntegrationId) return;
+  const payload = {
+    id: editingIntegrationId,
+    connected: document.getElementById("modal-int-connected").checked,
+    api_key: document.getElementById("modal-int-apikey").value,
+    endpoint: document.getElementById("modal-int-endpoint").value,
+  };
+  try {
+    const res = await fetch("/api/settings/integrations/update", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Errore salvataggio integrazione");
+    closeIntegrationModal();
+    await loadSettingsView();
+  } catch (err) {
+    alert("Errore: " + err.message);
+  }
+}
+
+async function runSettingsBackupNow() {
+  try {
+    const res = await fetch("/api/settings/backup-now", { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Errore backup");
+    alert(data.message || "Backup completato.");
+    await loadSettingsView();
+  } catch (err) {
+    alert("Errore: " + err.message);
+  }
+}
+
+async function resetSettingsToDefault() {
+  if (!confirm("Ripristinare tutte le impostazioni ai valori predefiniti?")) return;
+  try {
+    const res = await fetch("/api/settings/reset", { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Errore reset");
+    alert(data.message || "Impostazioni ripristinate.");
+    await loadSettingsView();
+  } catch (err) {
+    alert("Errore: " + err.message);
+  }
+}
