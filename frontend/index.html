@@ -152,9 +152,9 @@
             <!-- Barra Strumenti -->
             <div class="flex flex-wrap gap-2 items-center justify-between">
                 <div class="flex gap-2">
-                    <button class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg text-xs flex items-center gap-2">
-                        <i class="fa-solid fa-plus"></i> Nuovo Progetto
-                    </button>
+                  <button onclick="openProjectModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg text-xs flex items-center gap-2">
+    <i class="fa-solid fa-plus"></i> Nuovo Progetto
+</button>
                     <select class="bg-[#1f2333] border border-[#2a2e3f] text-slate-300 text-xs rounded-lg px-3 py-1.5 outline-none">
                         <option>Tutti gli stati</option>
                         <option>Online</option>
@@ -513,6 +513,120 @@
 
         </div>
     </main>
+<!-- MODALE NUOVO PROGETTO -->
+<div id="new-project-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50">
+    <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl w-full max-w-lg p-6 shadow-2xl">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-lg font-bold text-white flex items-center gap-2"><i class="fa-solid fa-plus-circle text-blue-500"></i> Nuovo Progetto</h2>
+            <button onclick="closeProjectModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        
+        <form id="new-project-form" class="space-y-4">
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Nome Progetto</label>
+                    <input type="text" id="new-name" required class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white text-xs outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Cliente</label>
+                    <input type="text" id="new-client" required class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white text-xs outline-none focus:border-blue-500">
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs text-slate-400 mb-1">Dominio (senza https://)</label>
+                <input type="text" id="new-domain" required placeholder="es. mio-sito.it" class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white text-xs outline-none focus:border-blue-500">
+            </div>
+            <div>
+                <label class="block text-xs text-slate-400 mb-1">Percorso sul server (es. /var/www/mio-sito)</label>
+                <input type="text" id="new-path" required class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white text-xs outline-none focus:border-blue-500">
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Stack (separati da virgola)</label>
+                    <input type="text" id="new-stack" placeholder="es. HTML, PHP, MySQL" class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white text-xs outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Stato</label>
+                    <select id="new-status" class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white text-xs outline-none focus:border-blue-500">
+                        <option value="In Sviluppo">In Sviluppo</option>
+                        <option value="Online">Online</option>
+                        <option value="In Pausa">In Pausa</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs text-slate-400 mb-1">Note</label>
+                <textarea id="new-notes" rows="3" class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white text-xs outline-none focus:border-blue-500"></textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeProjectModal()" class="px-4 py-2 text-xs text-slate-300 bg-[#1f2333] hover:bg-[#2a2e3f] rounded-lg">Annulla</button>
+                <button type="submit" class="px-4 py-2 text-xs text-white bg-blue-600 hover:bg-blue-700 rounded-lg">Crea Progetto</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+
+<!-- MODALE MODIFICA PROGETTO -->
+<div id="edit-project-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50">
+    <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl w-full max-w-lg p-6 shadow-2xl">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-lg font-bold text-white flex items-center gap-2"><i class="fa-solid fa-pen-to-square text-orange-500"></i> Modifica Progetto</h2>
+            <button onclick="closeEditProjectModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        
+        <form id="edit-project-form" class="space-y-4">
+            <!-- ID Nascosto per sapere quale progetto stiamo modificando -->
+            <input type="hidden" id="edit-project-id">
+            
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Nome Progetto</label>
+                    <input type="text" id="edit-name" required class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white text-xs outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Cliente</label>
+                    <input type="text" id="edit-client" required class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white text-xs outline-none focus:border-blue-500">
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs text-slate-400 mb-1">Dominio (senza https://)</label>
+                <input type="text" id="edit-domain" required class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white text-xs outline-none focus:border-blue-500">
+            </div>
+            <div>
+                <label class="block text-xs text-slate-400 mb-1">Percorso sul server (es. /var/www/mio-sito)</label>
+                <input type="text" id="edit-path" required class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white text-xs outline-none focus:border-blue-500">
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Stack (separati da virgola)</label>
+                    <input type="text" id="edit-stack" class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white text-xs outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Stato</label>
+                    <select id="edit-status" class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white text-xs outline-none focus:border-blue-500">
+                        <option value="In Sviluppo">In Sviluppo</option>
+                        <option value="Online">Online</option>
+                        <option value="In Pausa">In Pausa</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs text-slate-400 mb-1">Note</label>
+                <textarea id="edit-notes" rows="3" class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white text-xs outline-none focus:border-blue-500"></textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeEditProjectModal()" class="px-4 py-2 text-xs text-slate-300 bg-[#1f2333] hover:bg-[#2a2e3f] rounded-lg">Annulla</button>
+                <button type="submit" class="px-4 py-2 text-xs text-white bg-blue-600 hover:bg-blue-700 rounded-lg">Salva Modifiche</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+
+
+
+
 
     <!-- Script per caricare header e sidebar -->
     <script>

@@ -116,6 +116,8 @@ async function executeQuickAction(action) {
 }
 
 // --- GESTIONE PROGETTI ---
+let allProjects = []; // Variabile globale per memorizzare i progetti caricati
+
 async function showProjectsView() {
     document.getElementById('view-dashboard').classList.add('hidden');
     document.getElementById('view-vps').classList.add('hidden');
@@ -143,13 +145,16 @@ async function loadProjects() {
     
     try {
         const response = await fetch('/api/projects');
-        const projects = await response.json();
+        allProjects = await response.json(); // Salva i progetti nella variabile globale
         
         tbody.innerHTML = "";
-        projects.forEach(p => {
+        allProjects.forEach(p => {
             const tr = document.createElement('tr');
             tr.className = "hover:bg-white/5 cursor-pointer transition-colors";
-            tr.onclick = () => showProjectDetail(p);
+            tr.onclick = (e) => {
+                if (e.target.closest('.delete-btn')) return;
+                showProjectDetail(p);
+            };
             
             const statusColor = p.status === 'Online' ? 'green' : p.status === 'In Sviluppo' ? 'orange' : 'slate';
             
@@ -165,7 +170,11 @@ async function loadProjects() {
                 <td class="px-4 py-3"><span class="bg-${statusColor}-500/15 text-${statusColor}-400 text-[10px] px-2 py-0.5 rounded-full">${p.status}</span></td>
                 <td class="px-4 py-3 text-slate-400">${p.stack.join(', ')}</td>
                 <td class="px-4 py-3 text-slate-400">${p.last_deploy}</td>
-                <td class="px-4 py-3 text-right"><i class="fa-solid fa-ellipsis text-slate-500"></i></td>
+                <td class="px-4 py-3 text-right">
+                    <button class="delete-btn text-red-400 hover:text-red-300 transition-colors" onclick="deleteProject('${p.id}', '${p.name}')" title="Elimina Progetto">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </td>
             `;
             tbody.appendChild(tr);
         });
@@ -196,10 +205,8 @@ function showProjectDetail(project) {
 
     const statusColor = project.status === 'Online' ? 'green' : project.status === 'In Sviluppo' ? 'orange' : 'slate';
 
-    // Costruzione intelligente del link al repository
     let repoHtml = '';
     if (project.repository && project.repository.trim() !== '') {
-        // Se il repository inizia già con http, usalo così com'è. Altrimenti aggiungi https://
         const repoUrl = project.repository.startsWith('http') ? project.repository : `https://${project.repository}`;
         repoHtml = `<a href="${repoUrl}" target="_blank" class="text-blue-400 hover:underline truncate max-w-[150px]">${project.repository}</a>`;
     } else {
@@ -257,5 +264,166 @@ function showProjectDetail(project) {
             <h4 class="text-xs font-semibold text-white mb-2 flex items-center gap-2"><i class="fa-solid fa-file-lines text-slate-400"></i> Note Progetto</h4>
             <p class="text-[11px] text-slate-400 italic bg-[#0f111a] p-2 rounded">"${project.notes}"</p>
         </div>
+        
+        <div class="mt-4 pt-4 border-t border-[#2a2e3f]">
+            <button onclick="openEditProjectModal('${project.id}')" class="w-full bg-orange-500/20 hover:bg-orange-500/30 text-orange-400 text-xs py-2 rounded-lg flex items-center justify-center gap-2 transition-colors">
+                <i class="fa-solid fa-pen"></i> Modifica Progetto
+            </button>
+        </div>
     `;
 }
+
+// --- CREAZIONE NUOVO PROGETTO ---
+
+function openProjectModal() {
+    document.getElementById('new-project-modal').classList.remove('hidden');
+    document.getElementById('new-project-form').reset();
+}
+
+function closeProjectModal() {
+    document.getElementById('new-project-modal').classList.add('hidden');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const form = document.getElementById('new-project-form');
+    if (form) {
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const newProject = {
+                name: document.getElementById('new-name').value,
+                client: document.getElementById('new-client').value,
+                domain: document.getElementById('new-domain').value,
+                path: document.getElementById('new-path').value,
+                stack: document.getElementById('new-stack').value.split(',').map(s => s.trim()).filter(s => s !== ''),
+                status: document.getElementById('new-status').value,
+                notes: document.getElementById('new-notes').value
+            };
+
+            try {
+                const response = await fetch('/api/projects', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(newProject)
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    alert(`✅ ${data.message}`);
+                    closeProjectModal();
+                    loadProjects();
+                    loadProjectStats();
+                } else {
+                    alert(`❌ Errore: ${data.detail}`);
+                }
+            } catch (error) {
+                alert("❌ Errore di connessione al server.");
+            }
+        });
+    }
+});
+
+// --- ELIMINA PROGETTO ---
+async function deleteProject(projectId, projectName) {
+    if (!confirm(`Sei sicuro di voler eliminare il progetto "${projectName}"? L'operazione è irreversibile.`)) return;
+    
+    try {
+        const response = await fetch('/api/projects/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ project_id: projectId })
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+            alert(`✅ ${data.message}`);
+            loadProjects();
+            loadProjectStats();
+        } else {
+            alert(`❌ Errore: ${data.detail}`);
+        }
+    } catch (error) {
+        alert("❌ Errore di connessione al server.");
+    }
+}
+
+// --- MODIFICA PROGETTO ---
+
+let currentEditingProjectId = null;
+
+function openEditProjectModal(projectId) {
+    const project = allProjects.find(p => p.id === projectId);
+    if (!project) {
+        alert("Progetto non trovato.");
+        return;
+    }
+    
+    currentEditingProjectId = project.id;
+    
+    document.getElementById('edit-project-id').value = project.id;
+    document.getElementById('edit-name').value = project.name;
+    document.getElementById('edit-client').value = project.client;
+    document.getElementById('edit-domain').value = project.domain;
+    document.getElementById('edit-path').value = project.path;
+    document.getElementById('edit-stack').value = project.stack.join(', ');
+    document.getElementById('edit-status').value = project.status;
+    document.getElementById('edit-notes').value = project.notes;
+    
+    document.getElementById('edit-project-modal').classList.remove('hidden');
+}
+
+function closeEditProjectModal() {
+    document.getElementById('edit-project-modal').classList.add('hidden');
+    currentEditingProjectId = null;
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const editForm = document.getElementById('edit-project-form');
+    if (editForm) {
+        editForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const updatedProject = {
+                project_id: document.getElementById('edit-project-id').value,
+                name: document.getElementById('edit-name').value,
+                client: document.getElementById('edit-client').value,
+                domain: document.getElementById('edit-domain').value,
+                path: document.getElementById('edit-path').value,
+                stack: document.getElementById('edit-stack').value.split(',').map(s => s.trim()).filter(s => s !== ''),
+                status: document.getElementById('edit-status').value,
+                notes: document.getElementById('edit-notes').value
+            };
+
+            try {
+                const response = await fetch('/api/projects/update', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(updatedProject)
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    alert(`✅ ${data.message}`);
+                    closeEditProjectModal();
+                    
+                    // Ricarica i progetti dal server
+                    await loadProjects();
+                    await loadProjectStats();
+                    
+                    // Riapri il dettaglio del progetto modificato (cerca nella nuova lista)
+                    const updatedProjectData = allProjects.find(p => p.id === updatedProject.project_id);
+                    if (updatedProjectData) {
+                        showProjectDetail(updatedProjectData);
+                    }
+                } else {
+                    alert(`❌ Errore: ${data.detail}`);
+                }
+            } catch (error) {
+                alert("❌ Errore di connessione al server.");
+            }
+        });
+    }
+});

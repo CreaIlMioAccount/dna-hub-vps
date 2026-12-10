@@ -297,24 +297,189 @@ def get_projects_stats():
 
 
 
+class NewProjectRequest(BaseModel):
+    name: str
+    client: str
+    domain: str
+    path: str
+    stack: list[str]
+    notes: str
+    status: str
+
+@app.post("/api/projects")
+def create_project(req: NewProjectRequest):
+    try:
+        with open(PROJECTS_FILE, 'r', encoding='utf-8') as f:
+            projects = json.load(f)
+        
+        # Genera un ID univoco (es. "nuovo-progetto")
+        project_id = req.name.lower().replace(" ", "-")
+        
+        # Controlla se esiste già
+        if any(p['id'] == project_id for p in projects):
+            raise HTTPException(status_code=400, detail="Esiste già un progetto con questo nome.")
+        
+        new_project = {
+            "id": project_id,
+            "name": req.name,
+            "client": req.client,
+            "domain": req.domain,
+            "status": req.status,
+            "stack": req.stack,
+            "path": req.path,
+            "repository": "",
+            "database": "Nessuno",
+            "ssl_status": "Attivo",
+            "last_deploy": "Mai",
+            "last_backup": "Nessuno",
+            "modules": { "vps": True, "deploy": False, "database": False, "log": False, "backup": False, "documentation": False },
+            "notes": req.notes
+        }
+        
+        projects.append(new_project)
+        
+        with open(PROJECTS_FILE, 'w', encoding='utf-8') as f:
+            json.dump(projects, f, indent=2)
+        
+        return {"status": "success", "message": f"Progetto '{req.name}' creato con successo!"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Errore: {str(e)}")
+
+
+class DeleteProjectRequest(BaseModel):
+    project_id: str
+
+@app.post("/api/projects/delete")
+def delete_project(req: DeleteProjectRequest):
+    try:
+        with open(PROJECTS_FILE, 'r', encoding='utf-8') as f:
+            projects = json.load(f)
+        
+        # Cerca e rimuovi il progetto con l'ID specificato
+        original_length = len(projects)
+        projects = [p for p in projects if p['id'] != req.project_id]
+        
+        if len(projects) == original_length:
+            raise HTTPException(status_code=404, detail="Progetto non trovato.")
+        
+        with open(PROJECTS_FILE, 'w', encoding='utf-8') as f:
+            json.dump(projects, f, indent=2)
+        
+        return {"status": "success", "message": "Progetto eliminato con successo."}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Errore: {str(e)}")
+
+
+class DeleteProjectRequest(BaseModel):
+    project_id: str
+
+@app.post("/api/projects/delete")
+def delete_project(req: DeleteProjectRequest):
+    try:
+        with open(PROJECTS_FILE, 'r', encoding='utf-8') as f:
+            projects = json.load(f)
+        
+        # Cerca e rimuovi il progetto con l'ID specificato
+        original_length = len(projects)
+        projects = [p for p in projects if p['id'] != req.project_id]
+        
+        if len(projects) == original_length:
+            raise HTTPException(status_code=404, detail="Progetto non trovato.")
+        
+        with open(PROJECTS_FILE, 'w', encoding='utf-8') as f:
+            json.dump(projects, f, indent=2)
+        
+        return {"status": "success", "message": "Progetto eliminato con successo."}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Errore: {str(e)}")
+
+
+
+
+class UpdateProjectRequest(BaseModel):
+    project_id: str
+    name: str
+    client: str
+    domain: str
+    path: str
+    stack: list[str]
+    notes: str
+    status: str
+
+@app.post("/api/projects/update")
+def update_project(req: UpdateProjectRequest):
+    try:
+        with open(PROJECTS_FILE, 'r', encoding='utf-8') as f:
+            projects = json.load(f)
+        
+        # Trova il progetto da aggiornare
+        project_found = False
+        for p in projects:
+            if p['id'] == req.project_id:
+                p['name'] = req.name
+                p['client'] = req.client
+                p['domain'] = req.domain
+                p['path'] = req.path
+                p['stack'] = req.stack
+                p['notes'] = req.notes
+                p['status'] = req.status
+                project_found = True
+                break
+        
+        if not project_found:
+            raise HTTPException(status_code=404, detail="Progetto non trovato.")
+        
+        with open(PROJECTS_FILE, 'w', encoding='utf-8') as f:
+            json.dump(projects, f, indent=2)
+        
+        return {"status": "success", "message": f"Progetto '{req.name}' aggiornato con successo!"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Errore: {str(e)}")
 
 
 
 
 
 
+class UpdateProjectRequest(BaseModel):
+    project_id: str
+    name: str
+    client: str
+    domain: str
+    path: str
+    stack: list[str]
+    notes: str
+    status: str
 
-
-
-
-
-
-
-
-
-
-
-
+@app.post("/api/projects/update")
+def update_project(req: UpdateProjectRequest):
+    try:
+        with open(PROJECTS_FILE, 'r', encoding='utf-8') as f:
+            projects = json.load(f)
+        
+        # Trova il progetto da aggiornare
+        project_found = False
+        for p in projects:
+            if p['id'] == req.project_id:
+                p['name'] = req.name
+                p['client'] = req.client
+                p['domain'] = req.domain
+                p['path'] = req.path
+                p['stack'] = req.stack
+                p['notes'] = req.notes
+                p['status'] = req.status
+                project_found = True
+                break
+        
+        if not project_found:
+            raise HTTPException(status_code=404, detail="Progetto non trovato.")
+        
+        with open(PROJECTS_FILE, 'w', encoding='utf-8') as f:
+            json.dump(projects, f, indent=2)
+        
+        return {"status": "success", "message": f"Progetto '{req.name}' aggiornato con successo!"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Errore: {str(e)}")
 
 
 
