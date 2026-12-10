@@ -1,0 +1,123 @@
+[
+  {
+    "id": "config-vps-pompeiana-2",
+    "title": "Configurazione VPS per La Pompeiana 2",
+    "summary": "Setup completo della VPS, Nginx, Node.js e PostgreSQL.",
+    "content": "# Configurazione VPS - La Pompeiana 2\n\nSetup completo con Nginx reverse proxy, runtime Node.js e database PostgreSQL.\n\n## Passaggi principali\n1. Configurazione virtual host Nginx\n2. Avvio processo con PM2\n3. Verifica connessione PostgreSQL",
+    "category": "Procedure",
+    "top_tab": "Procedure",
+    "type": "Procedura",
+    "project": "La Pompeiana 2",
+    "status": "Pubblicato",
+    "author": "Andrea",
+    "tags": [
+      "VPS",
+      "Nginx",
+      "PostgreSQL",
+      "Setup"
+    ],
+    "starred": true,
+    "updated_at": "07/12/2026",
+    "updated_datetime": "07/12/2026, 23:34",
+    "notes": "Configurazione verificata in produzione dopo l'ultimo deploy.",
+    "versions": [
+      {
+        "version": "v1.2",
+        "date": "07/12/2026, 23:34",
+        "author": "Andrea",
+        "note": "Aggiornamento parametri Nginx e pool PostgreSQL"
+      }
+    ],
+    "attachments": []
+  },
+  {
+    "id": "risoluzione-errore-postgres",
+    "title": "Risoluzione errore connessione PostgreSQL",
+    "summary": "Errore di autenticazione e soluzione applicata.",
+    "content": "## Problema\nErrore di autenticazione durante la connessione al database PostgreSQL.\n\n## Soluzione\nVerificato `pg_hba.conf`, credenziali utente e riavviato il servizio `postgresql`.",
+    "category": "Problemi e Soluzioni",
+    "top_tab": "Problemi e Soluzioni",
+    "type": "Problema",
+    "project": "Archivio Libri",
+    "status": "Pubblicato",
+    "author": "Andrea",
+    "tags": [
+      "PostgreSQL",
+      "Auth",
+      "Debug"
+    ],
+    "starred": false,
+    "updated_at": "05/12/2026",
+    "updated_datetime": "05/12/2026, 18:10",
+    "notes": "Applicata anche su altri ambienti di test.",
+    "versions": [
+      {
+        "version": "v1.0",
+        "date": "05/12/2026, 18:10",
+        "author": "Andrea",
+        "note": "Prima stesura soluzione"
+      }
+    ],
+    "attachments": []
+  },
+  {
+    "id": "deploy-github-actions",
+    "title": "Deploy automatico con GitHub Actions",
+    "summary": "Configurazione CI/CD per i progetti DNA.",
+    "content": "## Workflow CI/CD\nPipeline automatizzata su push al branch principale con deploy su VPS e riavvio dei servizi.",
+    "category": "Procedure",
+    "top_tab": "Procedure",
+    "type": "Procedura",
+    "project": "DNA Hub",
+    "status": "Pubblicato",
+    "author": "Andrea",
+    "tags": [
+      "CI/CD",
+      "GitHub",
+      "Deploy"
+    ],
+    "starred": false,
+    "updated_at": "03/12/2026",
+    "updated_datetime": "03/12/2026, 15:20",
+    "notes": "",
+    "versions": [
+      {
+        "version": "v1.0",
+        "date": "03/12/2026, 15:20",
+        "author": "Andrea",
+        "note": "Configurazione iniziale workflow"
+      }
+    ],
+    "attachments": []
+  },
+  {
+    "id": "decisione-multi-progetto",
+    "title": "Decisione: infrastruttura multi-progetto",
+    "summary": "Scelta architetturale per la gestione centralizzata.",
+    "content": "## Decisione\nCentralizzare il controllo dei progetti, dei servizi e della knowledge base in un unico hub operativo.",
+    "category": "Decisioni",
+    "top_tab": "Decisioni",
+    "type": "Decisione",
+    "project": "DNA Hub",
+    "status": "Pubblicato",
+    "author": "Andrea",
+    "tags": [
+      "Architettura",
+      "VPS",
+      "Hub"
+    ],
+    "starred": false,
+    "updated_at": "30/11/2026",
+    "updated_datetime": "30/11/2026, 11:05",
+    "notes": "",
+    "versions": [
+      {
+        "version": "v1.0",
+        "date": "30/11/2026, 11:05",
+        "author": "Andrea",
+        "note": "Decisione architetturale approvata"
+      }
+    ],
+    "attachments": []
+  }
+]

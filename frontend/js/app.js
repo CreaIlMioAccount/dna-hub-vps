@@ -104,7 +104,7 @@ function toggleProjectsSubmenu(forceOpen = null) {
 }
 
 function showMainSection(sectionId) {
-    ['view-dashboard', 'view-projects', 'view-vps', 'view-backup', 'view-services'].forEach(id => {
+    ['view-dashboard', 'view-projects', 'view-vps', 'view-backup', 'view-services', 'view-knowledge'].forEach(id => {
         document.getElementById(id)?.classList.add('hidden');
     });
     document.getElementById(sectionId)?.classList.remove('hidden');
@@ -158,6 +158,12 @@ async function handleNavClick(target, el = null) {
     if (target === 'services') {
         showMainSection('view-services');
         await loadServicesView();
+        return;
+    }
+
+    if (target === 'knowledge' || target === 'dna-knowledge') {
+        showMainSection('view-knowledge');
+        await loadKnowledgeView();
         return;
     }
 
@@ -1494,3 +1500,679 @@ async function renewSslCertificates() {
         alert('❌ Errore durante il rinnovo dei certificati SSL.');
     }
 }
+
+// --- DNA KNOWLEDGE BASE ---
+const KB_CATEGORIES = [
+    { name: 'Tutti i contenuti', icon: 'fa-regular fa-folder', color: 'text-amber-400' },
+    { name: 'Case Study', icon: 'fa-regular fa-folder', color: 'text-amber-400' },
+    { name: 'Procedure', icon: 'fa-regular fa-folder', color: 'text-amber-400' },
+    { name: 'Problemi e Soluzioni', icon: 'fa-regular fa-folder', color: 'text-amber-400' },
+    { name: 'Decisioni', icon: 'fa-regular fa-folder', color: 'text-amber-400' },
+    { name: 'Guide Tecniche', icon: 'fa-regular fa-folder', color: 'text-amber-400' },
+    { name: 'Prompt AI', icon: 'fa-regular fa-folder', color: 'text-amber-400' },
+    { name: 'Documentazione', icon: 'fa-regular fa-folder', color: 'text-amber-400' },
+    { name: 'Note e Idee', icon: 'fa-regular fa-folder', color: 'text-amber-400' },
+    { name: 'Archivio', icon: 'fa-regular fa-folder', color: 'text-amber-400' }
+];
+
+let kbItems = [];
+let kbSelectedId = null;
+let kbActiveCategory = 'Tutti i contenuti';
+let kbActiveTab = 'Knowledge Base';
+let kbActiveSubtab = 'Dettagli';
+let kbStarredOnly = false;
+let kbPage = 1;
+const KB_PAGE_SIZE = 8;
+
+async function loadKnowledgeView() {
+    setHeaderInfo(
+        'DNA Knowledge',
+        'La conoscenza di DNA Informatica: progetti, soluzioni, procedure, decisioni ed esperienze.',
+        'fa-solid fa-brain'
+    );
+    await loadKnowledgeStats();
+    await loadKnowledgeList();
+}
+
+async function loadKnowledgeStats() {
+    try {
+        const res = await fetch('/api/knowledge/stats');
+        if (!res.ok) return;
+        const stats = await res.json();
+
+        const setEl = (id, val) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = val;
+        };
+
+        setEl('kb-kpi-docs', stats.documents ?? 0);
+        setEl('kb-kpi-procedures', stats.procedures ?? 0);
+        setEl('kb-kpi-solutions', stats.solutions ?? 0);
+        setEl('kb-kpi-decisions', stats.decisions ?? 0);
+        setEl('kb-kpi-projects', stats.linked_projects ?? 0);
+        setEl('kb-kpi-tags', stats.tags_count ?? 0);
+
+        renderKnowledgeCategories(stats.categories || {});
+    } catch (e) {
+        console.error('Errore stats knowledge:', e);
+    }
+}
+
+function renderKnowledgeCategories(counts = {}) {
+    const container = document.getElementById('kb-categories-list');
+    if (!container) return;
+
+    container.innerHTML = KB_CATEGORIES.map(cat => {
+        const isActive = kbActiveCategory === cat.name;
+        const countVal = counts[cat.name] ?? 0;
+        return `
+            <button type="button" onclick="selectKnowledgeCategory('${escapeHtml(cat.name)}')"
+                class="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left transition-colors ${isActive ? 'bg-blue-600/20 text-blue-400 font-medium border border-blue-500/30' : 'text-slate-300 hover:bg-[#1f2333]'}">
+                <span class="flex items-center gap-2 min-w-0 truncate">
+                    <i class="${cat.icon} ${cat.color} text-xs shrink-0"></i>
+                    <span class="truncate">${escapeHtml(cat.name)}</span>
+                </span>
+                <span class="text-[11px] text-slate-400 ml-2 shrink-0">${countVal}</span>
+            </button>
+        `;
+    }).join('');
+}
+
+async function selectKnowledgeCategory(category) {
+    kbActiveCategory = category;
+    kbPage = 1;
+    await loadKnowledgeStats();
+    await loadKnowledgeList();
+}
+
+async function selectKnowledgeTab(tabName, btnEl) {
+    kbActiveTab = tabName;
+    kbPage = 1;
+
+    document.querySelectorAll('#knowledge-top-tabs .kb-top-tab').forEach(btn => {
+        btn.classList.remove('text-blue-400', 'border-blue-500');
+        btn.classList.add('text-slate-400', 'border-transparent');
+    });
+    if (btnEl) {
+        btnEl.classList.remove('text-slate-400', 'border-transparent');
+        btnEl.classList.add('text-blue-400', 'border-blue-500');
+    }
+
+    if (tabName === 'Archivio') {
+        const statusSelect = document.getElementById('kb-filter-status');
+        if (statusSelect) statusSelect.value = 'Archiviato';
+    } else if (tabName === 'Knowledge Base') {
+        const statusSelect = document.getElementById('kb-filter-status');
+        if (statusSelect && statusSelect.value === 'Archiviato') statusSelect.value = 'Tutti gli stati';
+    }
+
+    await loadKnowledgeList();
+}
+
+function syncKnowledgeSearch(val) {
+    const mainSearch = document.getElementById('kb-search-input');
+    const aiSearch = document.getElementById('knowledge-quick-ai-input');
+    if (mainSearch && mainSearch.value !== val) mainSearch.value = val;
+    if (aiSearch && aiSearch.value !== val) aiSearch.value = val;
+    kbPage = 1;
+    loadKnowledgeList();
+}
+
+function toggleKnowledgeStarredFilter() {
+    kbStarredOnly = !kbStarredOnly;
+    const btn = document.getElementById('kb-btn-starred');
+    if (btn) {
+        btn.classList.toggle('text-amber-400', kbStarredOnly);
+        btn.classList.toggle('text-slate-400', !kbStarredOnly);
+    }
+    kbPage = 1;
+    loadKnowledgeList();
+}
+
+async function resetKnowledgeFilters() {
+    kbActiveCategory = 'Tutti i contenuti';
+    kbActiveTab = 'Knowledge Base';
+    kbStarredOnly = false;
+    kbPage = 1;
+
+    const projEl = document.getElementById('kb-filter-project');
+    const typeEl = document.getElementById('kb-filter-type');
+    const statusEl = document.getElementById('kb-filter-status');
+    const searchEl = document.getElementById('kb-search-input');
+    const aiEl = document.getElementById('knowledge-quick-ai-input');
+    const starBtn = document.getElementById('kb-btn-starred');
+
+    if (projEl) projEl.value = 'Tutti i progetti';
+    if (typeEl) typeEl.value = 'Tutti i tipi';
+    if (statusEl) statusEl.value = 'Tutti gli stati';
+    if (searchEl) searchEl.value = '';
+    if (aiEl) aiEl.value = '';
+    if (starBtn) {
+        starBtn.classList.remove('text-amber-400');
+        starBtn.classList.add('text-slate-400');
+    }
+
+    document.querySelectorAll('#knowledge-top-tabs .kb-top-tab').forEach((btn, idx) => {
+        if (idx === 0) {
+            btn.classList.remove('text-slate-400', 'border-transparent');
+            btn.classList.add('text-blue-400', 'border-blue-500');
+        } else {
+            btn.classList.remove('text-blue-400', 'border-blue-500');
+            btn.classList.add('text-slate-400', 'border-transparent');
+        }
+    });
+
+    await loadKnowledgeStats();
+    await loadKnowledgeList();
+}
+
+function getKnowledgeTypeBadge(type) {
+    const map = {
+        'Procedura': 'bg-blue-500/15 text-blue-400 border border-blue-500/30',
+        'Problema': 'bg-red-500/15 text-red-400 border border-red-500/30',
+        'Soluzione': 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30',
+        'Decisione': 'bg-amber-500/15 text-amber-400 border border-amber-500/30',
+        'Guida': 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/30',
+        'Prompt AI': 'bg-purple-500/15 text-purple-400 border border-purple-500/30',
+        'Case Study': 'bg-indigo-500/15 text-indigo-400 border border-indigo-500/30'
+    };
+    return map[type] || 'bg-slate-500/15 text-slate-300 border border-slate-500/30';
+}
+
+async function loadKnowledgeList() {
+    const listEl = document.getElementById('kb-items-list');
+    if (!listEl) return;
+
+    const project = document.getElementById('kb-filter-project')?.value || 'Tutti i progetti';
+    const docType = document.getElementById('kb-filter-type')?.value || 'Tutti i tipi';
+    const status = document.getElementById('kb-filter-status')?.value || 'Tutti gli stati';
+    const q = document.getElementById('kb-search-input')?.value || '';
+
+    const params = new URLSearchParams({
+        category: kbActiveCategory,
+        tab: kbActiveTab,
+        project,
+        doc_type: docType,
+        status,
+        q,
+        starred_only: kbStarredOnly ? 'true' : 'false'
+    });
+
+    try {
+        const res = await fetch(`/api/knowledge?${params.toString()}`);
+        if (!res.ok) throw new Error('Errore caricamento knowledge');
+        const data = await res.json();
+        kbItems = Array.isArray(data.items) ? data.items : [];
+
+        const projSelect = document.getElementById('kb-filter-project');
+        if (projSelect && Array.isArray(data.available_projects)) {
+            const currentProj = projSelect.value;
+            projSelect.innerHTML = `<option value="Tutti i progetti">Tutti i progetti</option>` +
+                data.available_projects.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
+            projSelect.value = currentProj;
+        }
+
+        const countEl = document.getElementById('kb-list-count');
+        if (countEl) countEl.textContent = kbItems.length;
+
+        if (!kbItems.length) {
+            kbSelectedId = null;
+            listEl.innerHTML = `<div class="text-xs text-slate-500 py-8 text-center bg-[#141722] rounded-xl border border-[#2a2e3f]/60">Nessun contenuto trovato. Clicca su "+ Nuovo" per aggiungerne uno.</div>`;
+            renderKnowledgeDetail(null);
+            renderKnowledgePagination(0);
+            return;
+        }
+
+        if (!kbSelectedId || !kbItems.some(it => it.id === kbSelectedId)) {
+            kbSelectedId = kbItems[0].id;
+        }
+
+        const totalPages = Math.max(1, Math.ceil(kbItems.length / KB_PAGE_SIZE));
+        if (kbPage > totalPages) kbPage = totalPages;
+        const startIdx = (kbPage - 1) * KB_PAGE_SIZE;
+        const pageItems = kbItems.slice(startIdx, startIdx + KB_PAGE_SIZE);
+
+        listEl.innerHTML = pageItems.map(item => {
+            const isSelected = item.id === kbSelectedId;
+            const statusClass = item.status === 'Pubblicato'
+                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                : item.status === 'Bozza'
+                    ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+                    : 'bg-slate-500/15 text-slate-400 border border-slate-500/30';
+
+            return `
+                <div onclick="selectKnowledgeItem('${escapeHtml(item.id)}')"
+                    class="p-3 rounded-xl cursor-pointer transition-all border ${isSelected ? 'bg-[#1f2436] border-blue-500/60' : 'bg-[#141722]/80 border-[#2a2e3f]/40 hover:bg-[#1a1f2e] hover:border-[#2a2e3f]'}">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-start gap-2.5 min-w-0">
+                            <div class="w-8 h-8 rounded-lg bg-blue-500/15 text-blue-400 flex items-center justify-center shrink-0 mt-0.5">
+                                <i class="fa-regular fa-file-lines text-xs"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-xs font-semibold text-white truncate">${escapeHtml(item.title)}</div>
+                                <div class="text-[11px] text-slate-400 truncate mt-0.5">${escapeHtml(item.summary || '')}</div>
+                                <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                                    <span class="${getKnowledgeTypeBadge(item.type)} text-[10px] px-2 py-0.5 rounded font-medium">${escapeHtml(item.type || item.category)}</span>
+                                    <span class="bg-[#0f111a] text-slate-300 border border-[#2a2e3f] text-[10px] px-2 py-0.5 rounded">${escapeHtml(item.project || 'Generale')}</span>
+                                    <span class="text-[10px] text-slate-400">${escapeHtml(item.updated_at || '')}</span>
+                                    <span class="${statusClass} text-[10px] px-2 py-0.5 rounded-full font-medium">${escapeHtml(item.status || 'Pubblicato')}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="button" onclick="event.stopPropagation(); toggleKnowledgeStar('${escapeHtml(item.id)}')" title="Preferito"
+                            class="text-xs p-1 ${item.starred ? 'text-amber-400' : 'text-slate-500 hover:text-amber-300'}">
+                            <i class="${item.starred ? 'fa-solid' : 'fa-regular'} fa-star"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        renderKnowledgePagination(kbItems.length);
+        const selectedItem = kbItems.find(it => it.id === kbSelectedId) || pageItems[0];
+        renderKnowledgeDetail(selectedItem);
+    } catch (e) {
+        listEl.innerHTML = `<div class="text-xs text-red-400 py-6 text-center">Errore nel caricamento della Knowledge Base.</div>`;
+    }
+}
+
+function renderKnowledgePagination(totalCount) {
+    const infoEl = document.getElementById('kb-pagination-info');
+    const btnsEl = document.getElementById('kb-pagination-buttons');
+    if (!infoEl || !btnsEl) return;
+
+    if (!totalCount) {
+        infoEl.textContent = '0 contenuti';
+        btnsEl.innerHTML = '';
+        return;
+    }
+
+    const totalPages = Math.max(1, Math.ceil(totalCount / KB_PAGE_SIZE));
+    const start = (kbPage - 1) * KB_PAGE_SIZE + 1;
+    const end = Math.min(totalCount, kbPage * KB_PAGE_SIZE);
+    infoEl.textContent = `${start}–${end} di ${totalCount} contenuti`;
+
+    let html = '';
+    for (let p = 1; p <= totalPages; p++) {
+        const active = p === kbPage;
+        html += `<button type="button" onclick="goKnowledgePage(${p})" class="px-2.5 py-1 rounded text-[11px] ${active ? 'bg-blue-600 text-white font-semibold' : 'bg-[#1f2333] text-slate-300 hover:bg-[#2a2e3f]'}">${p}</button>`;
+    }
+    btnsEl.innerHTML = html;
+}
+
+function goKnowledgePage(p) {
+    kbPage = p;
+    loadKnowledgeList();
+}
+
+function selectKnowledgeItem(id) {
+    kbSelectedId = id;
+    loadKnowledgeList();
+}
+
+function setKnowledgeSubtab(subtab) {
+    kbActiveSubtab = subtab;
+    const item = kbItems.find(it => it.id === kbSelectedId);
+    renderKnowledgeDetail(item || null);
+}
+
+function renderKnowledgeDetail(item) {
+    const panel = document.getElementById('kb-detail-panel');
+    if (!panel) return;
+
+    if (!item) {
+        panel.innerHTML = `<div class="text-xs text-slate-500 py-10 text-center">Seleziona un elemento per visualizzare i dettagli.</div>`;
+        renderKnowledgeAttachments(null);
+        return;
+    }
+
+    const subtabs = ['Dettagli', 'Collegamenti', 'Versioni', 'Note'].map(st => {
+        const active = kbActiveSubtab === st;
+        return `
+            <button type="button" onclick="setKnowledgeSubtab('${st}')"
+                class="px-3 py-2 text-xs font-medium border-b-2 transition-colors ${active ? 'text-blue-400 border-blue-500' : 'text-slate-400 hover:text-slate-200 border-transparent'}">
+                ${st}
+            </button>
+        `;
+    }).join('');
+
+    const tagsHtml = (item.tags || []).map(t =>
+        `<span class="bg-[#1f2333] border border-[#2a2e3f] text-slate-200 text-[10px] px-2 py-0.5 rounded">${escapeHtml(t)}</span>`
+    ).join('');
+
+    let bodyHtml = '';
+    if (kbActiveSubtab === 'Dettagli') {
+        bodyHtml = `
+            <div class="space-y-2.5 text-xs border-b border-[#2a2e3f]/70 pb-4">
+                <div class="flex justify-between gap-2">
+                    <span class="text-slate-400">Tipo</span>
+                    <span class="${getKnowledgeTypeBadge(item.type)} text-[10px] px-2 py-0.5 rounded font-medium">${escapeHtml(item.type || '-')}</span>
+                </div>
+                <div class="flex justify-between gap-2">
+                    <span class="text-slate-400">Progetto</span>
+                    <span class="text-slate-200 font-medium">${escapeHtml(item.project || '-')}</span>
+                </div>
+                <div class="flex justify-between gap-2">
+                    <span class="text-slate-400">Stato</span>
+                    <span class="bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[10px] px-2 py-0.5 rounded-full font-medium">${escapeHtml(item.status || 'Pubblicato')}</span>
+                </div>
+                <div class="flex justify-between gap-2">
+                    <span class="text-slate-400">Ultimo aggiornamento</span>
+                    <span class="text-slate-200">${escapeHtml(item.updated_datetime || item.updated_at || '-')}</span>
+                </div>
+                <div class="flex justify-between gap-2">
+                    <span class="text-slate-400">Autore</span>
+                    <span class="text-slate-200">${escapeHtml(item.author || 'Andrea')}</span>
+                </div>
+                <div class="flex items-start justify-between gap-2">
+                    <span class="text-slate-400 shrink-0">Tag</span>
+                    <div class="flex flex-wrap justify-end gap-1">${tagsHtml || '<span class="text-slate-500 italic">Nessun tag</span>'}</div>
+                </div>
+            </div>
+
+            <div class="space-y-2 text-xs">
+                <div class="text-xs font-semibold text-white">Contenuto</div>
+                <div class="bg-[#0f111a] border border-[#2a2e3f]/70 rounded-lg p-3 text-slate-300 font-mono text-[11px] whitespace-pre-wrap max-h-60 overflow-y-auto">${escapeHtml(item.content || item.summary || '')}</div>
+            </div>
+        `;
+    } else if (kbActiveSubtab === 'Collegamenti') {
+        bodyHtml = `
+            <div class="space-y-3 text-xs">
+                <div class="bg-[#0f111a] border border-[#2a2e3f] rounded-lg p-3 flex items-center justify-between">
+                    <span class="text-slate-400">Progetto associato</span>
+                    <span class="text-blue-400 font-medium">${escapeHtml(item.project || 'Generale')}</span>
+                </div>
+                <div class="bg-[#0f111a] border border-[#2a2e3f] rounded-lg p-3 flex items-center justify-between">
+                    <span class="text-slate-400">Categoria</span>
+                    <span class="text-slate-200">${escapeHtml(item.category || '-')}</span>
+                </div>
+            </div>
+        `;
+    } else if (kbActiveSubtab === 'Versioni') {
+        const vers = Array.isArray(item.versions) ? item.versions : [];
+        bodyHtml = `
+            <div class="space-y-2 text-xs max-h-60 overflow-y-auto">
+                ${vers.length ? vers.map(v => `
+                    <div class="bg-[#0f111a] border border-[#2a2e3f]/70 rounded-lg p-2.5">
+                        <div class="flex justify-between text-[11px]">
+                            <span class="font-semibold text-blue-400">${escapeHtml(v.version || 'v1.0')}</span>
+                            <span class="text-slate-400">${escapeHtml(v.date || '')}</span>
+                        </div>
+                        <div class="text-slate-300 mt-1">${escapeHtml(v.note || '')}</div>
+                    </div>
+                `).join('') : '<div class="text-slate-500">Nessuna versione registrata.</div>'}
+            </div>
+        `;
+    } else {
+        bodyHtml = `
+            <div class="space-y-2.5 text-xs">
+                <textarea id="kb-quick-note-input" rows="5"
+                    class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg p-2.5 text-slate-200 text-xs outline-none focus:border-blue-500"
+                    placeholder="Scrivi note operative su questo contenuto...">${escapeHtml(item.notes || '')}</textarea>
+                <button type="button" onclick="saveKnowledgeQuickNote('${escapeHtml(item.id)}')"
+                    class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-3 py-1.5 rounded-lg">
+                    Salva Note
+                </button>
+            </div>
+        `;
+    }
+
+    panel.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+            <div class="flex items-start gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-lg bg-blue-500/15 text-blue-400 flex items-center justify-center shrink-0">
+                    <i class="fa-regular fa-file-lines text-sm"></i>
+                </div>
+                <h3 class="text-sm font-bold text-white leading-snug">${escapeHtml(item.title)}</h3>
+            </div>
+
+            <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="openKnowledgeModal('${escapeHtml(item.id)}')" title="Modifica"
+                    class="w-7 h-7 rounded-lg bg-[#1f2333] hover:bg-blue-500/20 text-slate-300 hover:text-blue-400 flex items-center justify-center text-xs">
+                    <i class="fa-solid fa-pen"></i>
+                </button>
+                <button type="button" onclick="deleteKnowledgeItem('${escapeHtml(item.id)}', '${escapeHtml(item.title)}')" title="Elimina"
+                    class="w-7 h-7 rounded-lg bg-[#1f2333] hover:bg-red-500/20 text-slate-300 hover:text-red-400 flex items-center justify-center text-xs">
+                    <i class="fa-solid fa-trash"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="flex gap-1 border-b border-[#2a2e3f]">
+            ${subtabs}
+        </div>
+
+        ${bodyHtml}
+    `;
+
+    renderKnowledgeAttachments(item);
+}
+
+function renderKnowledgeAttachments(item) {
+    const countEl = document.getElementById('kb-attachments-count');
+    const listEl = document.getElementById('kb-attachments-list');
+    if (!countEl || !listEl) return;
+
+    if (!item || !Array.isArray(item.attachments) || !item.attachments.length) {
+        countEl.textContent = '0';
+        listEl.innerHTML = `<div class="text-slate-500 text-xs">Nessun allegato per questo elemento.</div>`;
+        return;
+    }
+
+    countEl.textContent = item.attachments.length;
+    listEl.innerHTML = item.attachments.map(att => {
+        const dlUrl = `/api/knowledge/attachments/download?item_id=${encodeURIComponent(item.id)}&name=${encodeURIComponent(att.name)}`;
+        return `
+            <div class="flex items-center justify-between gap-2 bg-[#141722] border border-[#2a2e3f]/60 rounded-lg px-2.5 py-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <i class="fa-regular fa-file text-blue-400 text-xs shrink-0"></i>
+                    <span class="text-slate-200 truncate text-xs">${escapeHtml(att.name)}</span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <span class="text-[11px] text-slate-400">${escapeHtml(att.size_label || '')}</span>
+                    <a href="${dlUrl}" target="_blank" title="Scarica" class="text-slate-300 hover:text-blue-400">
+                        <i class="fa-solid fa-download text-xs"></i>
+                    </a>
+                    <button type="button" onclick="deleteKnowledgeAttachment('${escapeHtml(item.id)}', '${escapeHtml(att.name)}')" title="Elimina allegato"
+                        class="text-slate-400 hover:text-red-400">
+                        <i class="fa-solid fa-xmark text-xs"></i>
+                    </button>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function openKnowledgeModal(editId = null) {
+    const modal = document.getElementById('knowledge-modal');
+    const titleEl = document.getElementById('kb-modal-title');
+    const form = document.getElementById('knowledge-form');
+    if (!modal || !form) return;
+
+    form.reset();
+    document.getElementById('kb-edit-id').value = '';
+
+    if (editId) {
+        const item = kbItems.find(it => it.id === editId);
+        if (!item) return;
+        if (titleEl) titleEl.innerHTML = `<i class="fa-solid fa-pen text-blue-400"></i> Modifica Contenuto Knowledge`;
+        document.getElementById('kb-edit-id').value = item.id;
+        document.getElementById('kb-form-title').value = item.title || '';
+        document.getElementById('kb-form-category').value = item.category || 'Documentazione';
+        document.getElementById('kb-form-type').value = item.type || 'Procedura';
+        document.getElementById('kb-form-status').value = item.status || 'Pubblicato';
+        document.getElementById('kb-form-project').value = item.project || '';
+        document.getElementById('kb-form-tags').value = (item.tags || []).join(', ');
+        document.getElementById('kb-form-summary').value = item.summary || '';
+        document.getElementById('kb-form-content').value = item.content || '';
+        document.getElementById('kb-form-notes').value = item.notes || '';
+        document.getElementById('kb-form-starred').checked = Boolean(item.starred);
+    } else {
+        if (titleEl) titleEl.innerHTML = `<i class="fa-solid fa-brain text-cyan-400"></i> Nuovo Contenuto Knowledge`;
+        if (kbActiveCategory !== 'Tutti i contenuti') {
+            const catSelect = document.getElementById('kb-form-category');
+            if (catSelect) catSelect.value = kbActiveCategory;
+        }
+    }
+
+    modal.classList.remove('hidden');
+}
+
+function closeKnowledgeModal() {
+    document.getElementById('knowledge-modal')?.classList.add('hidden');
+}
+
+async function submitKnowledgeForm(event) {
+    event.preventDefault();
+    const editId = document.getElementById('kb-edit-id').value.trim();
+    const payload = {
+        id: editId || null,
+        title: document.getElementById('kb-form-title').value.trim(),
+        category: document.getElementById('kb-form-category').value,
+        top_tab: kbActiveTab,
+        type: document.getElementById('kb-form-type').value,
+        status: document.getElementById('kb-form-status').value,
+        project: document.getElementById('kb-form-project').value.trim() || 'Generale',
+        tags: document.getElementById('kb-form-tags').value.split(',').map(t => t.trim()).filter(Boolean),
+        summary: document.getElementById('kb-form-summary').value.trim(),
+        content: document.getElementById('kb-form-content').value,
+        notes: document.getElementById('kb-form-notes').value.trim(),
+        version_note: document.getElementById('kb-form-version-note').value.trim(),
+        starred: document.getElementById('kb-form-starred').checked
+    };
+
+    const endpoint = editId ? '/api/knowledge/update' : '/api/knowledge';
+
+    try {
+        const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok || data.status === 'error') {
+            alert(`❌ Errore: ${data.detail || data.message || 'Salvataggio fallito'}`);
+            return;
+        }
+        if (data.item && data.item.id) {
+            kbSelectedId = data.item.id;
+        }
+        closeKnowledgeModal();
+        await loadKnowledgeStats();
+        await loadKnowledgeList();
+    } catch (e) {
+        alert('❌ Errore di connessione durante il salvataggio.');
+    }
+}
+
+async function deleteKnowledgeItem(id, title) {
+    if (!confirm(`Vuoi eliminare definitivamente "${title}" dalla Knowledge Base?`)) return;
+    try {
+        const res = await fetch('/api/knowledge/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id })
+        });
+        const data = await res.json();
+        if (!res.ok || data.status === 'error') {
+            alert(`❌ Errore: ${data.detail || data.message || 'Eliminazione fallita'}`);
+            return;
+        }
+        if (kbSelectedId === id) kbSelectedId = null;
+        await loadKnowledgeStats();
+        await loadKnowledgeList();
+    } catch (e) {
+        alert('❌ Errore di connessione durante l\'eliminazione.');
+    }
+}
+
+async function toggleKnowledgeStar(id) {
+    try {
+        const res = await fetch('/api/knowledge/star', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id })
+        });
+        if (res.ok) {
+            await loadKnowledgeList();
+        }
+    } catch (e) {}
+}
+
+async function saveKnowledgeQuickNote(id) {
+    const notesVal = document.getElementById('kb-quick-note-input')?.value ?? '';
+    try {
+        const res = await fetch('/api/knowledge/notes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id, notes: notesVal })
+        });
+        const data = await res.json();
+        if (res.ok && data.status === 'success') {
+            alert('✅ Note salvate.');
+            await loadKnowledgeList();
+        } else {
+            alert('❌ Errore nel salvataggio delle note.');
+        }
+    } catch (e) {
+        alert('❌ Errore di connessione.');
+    }
+}
+
+function triggerKnowledgeAttachmentUpload() {
+    if (!kbSelectedId) {
+        alert('⚠️ Seleziona prima un elemento a cui allegare un file.');
+        return;
+    }
+    document.getElementById('kb-attachment-file-input')?.click();
+}
+
+async function handleKnowledgeAttachmentSelected(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !kbSelectedId) return;
+
+    const formData = new FormData();
+    formData.append('item_id', kbSelectedId);
+    formData.append('file', file);
+
+    try {
+        const res = await fetch('/api/knowledge/attachments/upload', {
+            method: 'POST',
+            body: formData
+        });
+        const data = await res.json();
+        if (res.ok && data.status === 'success') {
+            await loadKnowledgeList();
+        } else {
+            alert(`❌ Errore upload: ${data.detail || data.message || 'Fallito'}`);
+        }
+    } catch (e) {
+        alert('❌ Errore di connessione durante l\'upload.');
+    }
+}
+
+async function deleteKnowledgeAttachment(itemId, name) {
+    if (!confirm(`Rimuovere l'allegato "${name}"?`)) return;
+    try {
+        const res = await fetch('/api/knowledge/attachments/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ item_id: itemId, name })
+        });
+        if (res.ok) {
+            await loadKnowledgeList();
+        }
+    } catch (e) {}
+}
+
+document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        const kbView = document.getElementById('view-knowledge');
+        if (kbView && !kbView.classList.contains('hidden')) {
+            e.preventDefault();
+            document.getElementById('knowledge-quick-ai-input')?.focus();
+        }
+    }
+});

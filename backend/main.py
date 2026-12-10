@@ -1116,3 +1116,411 @@ def delete_ssl_certificate(req: DeleteSslRequest):
         return {"status": "error", "message": res.stderr.strip() or "Errore durante l'eliminazione.", "output": output.strip()}
     except Exception as e:
         return {"status": "error", "message": str(e), "output": ""}
+
+
+        # --- DNA KNOWLEDGE BASE ---
+KNOWLEDGE_FILE = os.path.join(BACKEND_DIR, "knowledge.json")
+KNOWLEDGE_ATTACHMENTS_DIR = os.path.join(BACKEND_DIR, "knowledge_attachments")
+
+DEFAULT_KNOWLEDGE_DATA = [
+    {
+        "id": "config-vps-pompeiana-2",
+        "title": "Configurazione VPS per La Pompeiana 2",
+        "summary": "Setup completo della VPS, Nginx, Node.js e PostgreSQL.",
+        "content": "# Configurazione VPS - La Pompeiana 2\n\nSetup completo con Nginx reverse proxy, runtime Node.js e database PostgreSQL.\n\n## Passaggi principali\n1. Configurazione virtual host Nginx\n2. Avvio processo con PM2\n3. Verifica connessione PostgreSQL",
+        "category": "Procedure",
+        "top_tab": "Procedure",
+        "type": "Procedura",
+        "project": "La Pompeiana 2",
+        "status": "Pubblicato",
+        "author": "Andrea",
+        "tags": ["VPS", "Nginx", "PostgreSQL", "Setup"],
+        "starred": True,
+        "updated_at": "07/12/2026",
+        "updated_datetime": "07/12/2026, 23:34",
+        "notes": "Configurazione verificata in produzione dopo l'ultimo deploy.",
+        "versions": [
+            {"version": "v1.2", "date": "07/12/2026, 23:34", "author": "Andrea", "note": "Aggiornamento parametri Nginx e pool PostgreSQL"}
+        ],
+        "attachments": []
+    },
+    {
+        "id": "risoluzione-errore-postgres",
+        "title": "Risoluzione errore connessione PostgreSQL",
+        "summary": "Errore di autenticazione e soluzione applicata.",
+        "content": "## Problema\nErrore di autenticazione durante la connessione al database PostgreSQL.\n\n## Soluzione\nVerificato `pg_hba.conf`, credenziali utente e riavviato il servizio `postgresql`.",
+        "category": "Problemi e Soluzioni",
+        "top_tab": "Problemi e Soluzioni",
+        "type": "Problema",
+        "project": "Archivio Libri",
+        "status": "Pubblicato",
+        "author": "Andrea",
+        "tags": ["PostgreSQL", "Auth", "Debug"],
+        "starred": False,
+        "updated_at": "05/12/2026",
+        "updated_datetime": "05/12/2026, 18:10",
+        "notes": "Applicata anche su altri ambienti di test.",
+        "versions": [
+            {"version": "v1.0", "date": "05/12/2026, 18:10", "author": "Andrea", "note": "Prima stesura soluzione"}
+        ],
+        "attachments": []
+    },
+    {
+        "id": "deploy-github-actions",
+        "title": "Deploy automatico con GitHub Actions",
+        "summary": "Configurazione CI/CD per i progetti DNA.",
+        "content": "## Workflow CI/CD\nPipeline automatizzata su push al branch principale con deploy su VPS e riavvio dei servizi.",
+        "category": "Procedure",
+        "top_tab": "Procedure",
+        "type": "Procedura",
+        "project": "DNA Hub",
+        "status": "Pubblicato",
+        "author": "Andrea",
+        "tags": ["CI/CD", "GitHub", "Deploy"],
+        "starred": False,
+        "updated_at": "03/12/2026",
+        "updated_datetime": "03/12/2026, 15:20",
+        "notes": "",
+        "versions": [
+            {"version": "v1.0", "date": "03/12/2026, 15:20", "author": "Andrea", "note": "Configurazione iniziale workflow"}
+        ],
+        "attachments": []
+    },
+    {
+        "id": "decisione-multi-progetto",
+        "title": "Decisione: infrastruttura multi-progetto",
+        "summary": "Scelta architetturale per la gestione centralizzata.",
+        "content": "## Decisione\nCentralizzare il controllo dei progetti, dei servizi e della knowledge base in un unico hub operativo.",
+        "category": "Decisioni",
+        "top_tab": "Decisioni",
+        "type": "Decisione",
+        "project": "DNA Hub",
+        "status": "Pubblicato",
+        "author": "Andrea",
+        "tags": ["Architettura", "VPS", "Hub"],
+        "starred": False,
+        "updated_at": "30/11/2026",
+        "updated_datetime": "30/11/2026, 11:05",
+        "notes": "",
+        "versions": [
+            {"version": "v1.0", "date": "30/11/2026, 11:05", "author": "Andrea", "note": "Decisione architetturale approvata"}
+        ],
+        "attachments": []
+    }
+]
+
+
+def load_knowledge_items() -> list:
+    return load_json_list(KNOWLEDGE_FILE, DEFAULT_KNOWLEDGE_DATA)
+
+
+def save_knowledge_items(items: list) -> None:
+    save_json_list(KNOWLEDGE_FILE, items)
+
+
+class KnowledgeItemPayload(BaseModel):
+    id: str | None = None
+    title: str
+    summary: str = ""
+    content: str = ""
+    category: str = "Documentazione"
+    top_tab: str = "Knowledge Base"
+    type: str = "Procedura"
+    project: str = "Generale"
+    status: str = "Pubblicato"
+    author: str = "Andrea"
+    tags: list[str] = []
+    starred: bool = False
+    notes: str = ""
+    version_note: str = ""
+
+
+class KnowledgeIdRequest(BaseModel):
+    id: str
+
+
+class KnowledgeNoteRequest(BaseModel):
+    id: str
+    notes: str
+
+
+@app.get("/api/knowledge")
+def list_knowledge(
+    category: str = "",
+    tab: str = "",
+    project: str = "",
+    doc_type: str = "",
+    status: str = "",
+    q: str = "",
+    starred_only: bool = False,
+):
+    items = load_knowledge_items()
+    filtered = []
+
+    q_clean = q.strip().lower()
+    for item in items:
+        if starred_only and not item.get("starred"):
+            continue
+        if category and category != "Tutti i contenuti":
+            if item.get("category") != category:
+                continue
+        if tab and tab != "Knowledge Base":
+            if item.get("top_tab") != tab and item.get("category") != tab:
+                continue
+        if project and project != "Tutti i progetti":
+            if item.get("project") != project:
+                continue
+        if doc_type and doc_type != "Tutti i tipi":
+            if item.get("type") != doc_type:
+                continue
+        if status and status != "Tutti gli stati":
+            if item.get("status") != status:
+                continue
+        if q_clean:
+            haystack = " ".join([
+                item.get("title", ""),
+                item.get("summary", ""),
+                item.get("content", ""),
+                item.get("project", ""),
+                item.get("type", ""),
+                " ".join(item.get("tags", [])),
+            ]).lower()
+            if q_clean not in haystack:
+                continue
+        filtered.append(item)
+
+    all_tags = sorted({t for it in items for t in it.get("tags", []) if t})
+    all_projects = sorted({it.get("project", "") for it in items if it.get("project")})
+
+    return {
+        "items": filtered,
+        "all_count": len(items),
+        "available_tags": all_tags,
+        "available_projects": all_projects,
+    }
+
+
+@app.get("/api/knowledge/stats")
+def get_knowledge_stats():
+    items = load_knowledge_items()
+    projects = load_projects()
+
+    categories_list = [
+        "Case Study",
+        "Procedure",
+        "Problemi e Soluzioni",
+        "Decisioni",
+        "Guide Tecniche",
+        "Prompt AI",
+        "Documentazione",
+        "Note e Idee",
+        "Archivio",
+    ]
+    cat_counts = {"Tutti i contenuti": len(items)}
+    for cat in categories_list:
+        cat_counts[cat] = sum(1 for it in items if it.get("category") == cat)
+
+    unique_tags = {t.strip() for it in items for t in it.get("tags", []) if t and t.strip()}
+    linked_projects = len({it.get("project") for it in items if it.get("project") and it.get("project") != "Generale"})
+
+    return {
+        "documents": len(items),
+        "procedures": sum(1 for it in items if it.get("type") == "Procedura" or it.get("category") == "Procedure"),
+        "solutions": sum(1 for it in items if it.get("type") in ["Soluzione", "Problema", "Guida"] or it.get("category") == "Problemi e Soluzioni"),
+        "decisions": sum(1 for it in items if it.get("type") == "Decisione" or it.get("category") == "Decisioni"),
+        "linked_projects": max(linked_projects, len(projects)),
+        "tags_count": len(unique_tags),
+        "categories": cat_counts,
+    }
+
+
+@app.post("/api/knowledge")
+def create_knowledge_item(req: KnowledgeItemPayload):
+    items = load_knowledge_items()
+    now = datetime.now()
+    base_slug = slugify_id(req.title)
+    item_id = f"{base_slug}-{now.strftime('%H%M%S')}"
+    clean_tags = [t.strip() for t in req.tags if t and t.strip()]
+
+    new_item = {
+        "id": item_id,
+        "title": req.title.strip(),
+        "summary": req.summary.strip() or (req.content.strip()[:120] + ("..." if len(req.content.strip()) > 120 else "")),
+        "content": req.content,
+        "category": req.category.strip() or "Documentazione",
+        "top_tab": req.top_tab.strip() or "Knowledge Base",
+        "type": req.type.strip() or "Procedura",
+        "project": req.project.strip() or "Generale",
+        "status": req.status.strip() or "Pubblicato",
+        "author": req.author.strip() or "Andrea",
+        "tags": clean_tags,
+        "starred": bool(req.starred),
+        "updated_at": now.strftime("%d/%m/%Y"),
+        "updated_datetime": now.strftime("%d/%m/%Y, %H:%M"),
+        "notes": req.notes.strip(),
+        "versions": [
+            {
+                "version": "v1.0",
+                "date": now.strftime("%d/%m/%Y, %H:%M"),
+                "author": req.author.strip() or "Andrea",
+                "note": req.version_note.strip() or "Creazione documento",
+            }
+        ],
+        "attachments": [],
+    }
+
+    items.insert(0, new_item)
+    save_knowledge_items(items)
+    log_activity("knowledge", f"Nuovo contenuto Knowledge – {new_item['title']}", "info")
+    return {"status": "success", "message": "Contenuto salvato in DNA Knowledge.", "item": new_item}
+
+
+@app.post("/api/knowledge/update")
+def update_knowledge_item(req: KnowledgeItemPayload):
+    if not req.id:
+        raise HTTPException(status_code=400, detail="ID contenuto mancante.")
+    items = load_knowledge_items()
+    now = datetime.now()
+    clean_tags = [t.strip() for t in req.tags if t and t.strip()]
+
+    for it in items:
+        if it["id"] == req.id:
+            versions = it.get("versions", [])
+            next_ver = f"v1.{len(versions)}"
+            versions.insert(0, {
+                "version": next_ver,
+                "date": now.strftime("%d/%m/%Y, %H:%M"),
+                "author": req.author.strip() or it.get("author", "Andrea"),
+                "note": req.version_note.strip() or "Aggiornamento contenuto",
+            })
+
+            it["title"] = req.title.strip()
+            it["summary"] = req.summary.strip() or (req.content.strip()[:120] + ("..." if len(req.content.strip()) > 120 else ""))
+            it["content"] = req.content
+            it["category"] = req.category.strip() or it.get("category", "Documentazione")
+            it["top_tab"] = req.top_tab.strip() or it.get("top_tab", "Knowledge Base")
+            it["type"] = req.type.strip() or it.get("type", "Procedura")
+            it["project"] = req.project.strip() or it.get("project", "Generale")
+            it["status"] = req.status.strip() or it.get("status", "Pubblicato")
+            it["author"] = req.author.strip() or it.get("author", "Andrea")
+            it["tags"] = clean_tags
+            it["starred"] = bool(req.starred)
+            it["notes"] = req.notes.strip()
+            it["updated_at"] = now.strftime("%d/%m/%Y")
+            it["updated_datetime"] = now.strftime("%d/%m/%Y, %H:%M")
+            it["versions"] = versions[:20]
+
+            save_knowledge_items(items)
+            log_activity("knowledge", f"Aggiornato contenuto Knowledge – {it['title']}", "success")
+            return {"status": "success", "message": "Contenuto aggiornato.", "item": it}
+
+    raise HTTPException(status_code=404, detail="Contenuto non trovato.")
+
+
+@app.post("/api/knowledge/notes")
+def save_knowledge_note(req: KnowledgeNoteRequest):
+    items = load_knowledge_items()
+    now = datetime.now()
+    for it in items:
+        if it["id"] == req.id:
+            it["notes"] = req.notes
+            it["updated_at"] = now.strftime("%d/%m/%Y")
+            it["updated_datetime"] = now.strftime("%d/%m/%Y, %H:%M")
+            save_knowledge_items(items)
+            return {"status": "success", "message": "Note salvate.", "item": it}
+    raise HTTPException(status_code=404, detail="Contenuto non trovato.")
+
+
+@app.post("/api/knowledge/star")
+def toggle_knowledge_star(req: KnowledgeIdRequest):
+    items = load_knowledge_items()
+    for it in items:
+        if it["id"] == req.id:
+            it["starred"] = not bool(it.get("starred"))
+            save_knowledge_items(items)
+            return {"status": "success", "starred": it["starred"], "item": it}
+    raise HTTPException(status_code=404, detail="Contenuto non trovato.")
+
+
+@app.post("/api/knowledge/delete")
+def delete_knowledge_item(req: KnowledgeIdRequest):
+    items = load_knowledge_items()
+    target = next((it for it in items if it["id"] == req.id), None)
+    if not target:
+        raise HTTPException(status_code=404, detail="Contenuto non trovato.")
+
+    att_folder = os.path.join(KNOWLEDGE_ATTACHMENTS_DIR, req.id)
+    if os.path.isdir(att_folder):
+        shutil.rmtree(att_folder, ignore_errors=True)
+
+    updated = [it for it in items if it["id"] != req.id]
+    save_knowledge_items(updated)
+    log_activity("knowledge", f"Eliminato contenuto Knowledge – {target['title']}", "warning")
+    return {"status": "success", "message": f"'{target['title']}' eliminato."}
+
+
+@app.post("/api/knowledge/attachments/upload")
+async def upload_knowledge_attachment(item_id: str = Form(...), file: UploadFile = File(...)):
+    items = load_knowledge_items()
+    target = next((it for it in items if it["id"] == item_id), None)
+    if not target:
+        raise HTTPException(status_code=404, detail="Contenuto non trovato.")
+
+    safe_name = os.path.basename(file.filename or "allegato.bin")
+    item_dir = os.path.join(KNOWLEDGE_ATTACHMENTS_DIR, item_id)
+    os.makedirs(item_dir, exist_ok=True)
+    disk_path = os.path.join(item_dir, safe_name)
+
+    with open(disk_path, "wb") as f:
+        shutil.copyfileobj(file.file, f)
+
+    size_bytes = os.path.getsize(disk_path)
+    if size_bytes >= 1024 * 1024:
+        size_label = f"{size_bytes / (1024 * 1024):.1f} MB"
+    else:
+        size_label = f"{max(1, round(size_bytes / 1024))} KB"
+
+    attachments = [a for a in target.get("attachments", []) if a.get("name") != safe_name]
+    attachments.append({
+        "name": safe_name,
+        "size_label": size_label,
+        "uploaded_at": datetime.now().strftime("%d/%m/%Y %H:%M"),
+    })
+    target["attachments"] = attachments
+    save_knowledge_items(items)
+    return {"status": "success", "message": f"Allegato '{safe_name}' caricato.", "item": target}
+
+
+@app.get("/api/knowledge/attachments/download")
+def download_knowledge_attachment(item_id: str, name: str):
+    safe_item_id = re.sub(r"[^a-zA-Z0-9_-]", "", item_id)
+    safe_name = os.path.basename(name)
+    full_path = os.path.abspath(os.path.join(KNOWLEDGE_ATTACHMENTS_DIR, safe_item_id, safe_name))
+    root_abs = os.path.abspath(KNOWLEDGE_ATTACHMENTS_DIR)
+    if not full_path.startswith(root_abs + os.sep) or not os.path.isfile(full_path):
+        raise HTTPException(status_code=404, detail="Allegato non trovato.")
+    return FileResponse(full_path, filename=safe_name)
+
+
+class DeleteAttachmentRequest(BaseModel):
+    item_id: str
+    name: str
+
+
+@app.post("/api/knowledge/attachments/delete")
+def delete_knowledge_attachment(req: DeleteAttachmentRequest):
+    items = load_knowledge_items()
+    target = next((it for it in items if it["id"] == req.item_id), None)
+    if not target:
+        raise HTTPException(status_code=404, detail="Contenuto non trovato.")
+
+    safe_name = os.path.basename(req.name)
+    safe_item_id = re.sub(r"[^a-zA-Z0-9_-]", "", req.item_id)
+    full_path = os.path.abspath(os.path.join(KNOWLEDGE_ATTACHMENTS_DIR, safe_item_id, safe_name))
+    root_abs = os.path.abspath(KNOWLEDGE_ATTACHMENTS_DIR)
+    if full_path.startswith(root_abs + os.sep) and os.path.isfile(full_path):
+        os.remove(full_path)
+
+    target["attachments"] = [a for a in target.get("attachments", []) if a.get("name") != safe_name]
+    save_knowledge_items(items)
+    return {"status": "success", "message": "Allegato rimosso.", "item": target}
