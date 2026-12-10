@@ -15,7 +15,7 @@
     "database": "PostgreSQL",
     "ssl_status": "Attivo",
     "last_deploy": "07/12/2026 10:36",
-    "last_backup": "07/12/2026 02:00",
+    "last_backup": "2026-12-10 12:20",
     "modules": {
       "vps": true,
       "deploy": true,

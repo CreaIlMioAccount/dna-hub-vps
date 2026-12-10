@@ -36,13 +36,13 @@
 <body class="bg-[#0f111a] text-slate-300 font-sans text-sm overflow-hidden h-screen flex">
 
     <!-- CONTENITORE SIDEBAR -->
-    <div id="sidebar-container"></div>
+    <div id="sidebar-container" class="shrink-0 flex"></div>
 
     <!-- MAIN CONTENT -->
-    <main class="flex-1 flex flex-col min-w-0">
+    <main class="flex-1 flex flex-col min-w-0 overflow-hidden">
         
         <!-- CONTENITORE HEADER -->
-        <div id="header-container"></div>
+        <div id="header-container" class="w-full shrink-0"></div>
 
         <!-- ========================================== -->
         <!-- AREA CONTENUTO PRINCIPALE                  -->
@@ -471,7 +471,194 @@
         </button>
     </div>
 </div>
+</div>
+            </div>
             <!-- FINE VISTA VPS MANAGER -->
+
+            <!-- ========================================== -->
+            <!-- VISTA SERVIZI                              -->
+            <!-- ========================================== -->
+            <div id="view-services" class="hidden p-6 space-y-6">
+
+                <!-- Intestazione sezione -->
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div>
+                        <h2 class="text-2xl font-bold text-white">Servizi</h2>
+                        <p class="text-slate-400 text-xs">Gestione e monitoraggio dei servizi di sistema, applicazioni e infrastruttura.</p>
+                    </div>
+                </div>
+
+                <!-- 5 Card KPI -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                    <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4 flex items-center gap-3.5">
+                        <div class="w-11 h-11 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
+                            <i class="fa-solid fa-layer-group text-lg"></i>
+                        </div>
+                        <div>
+                            <div class="text-[11px] text-slate-400">Servizi Attivi</div>
+                            <div id="srv-kpi-active" class="text-xl font-bold text-white flex items-center gap-2">
+                                6 <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4 flex items-center gap-3.5">
+                        <div class="w-11 h-11 rounded-lg bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-400 shrink-0">
+                            <i class="fa-solid fa-circle-xmark text-lg"></i>
+                        </div>
+                        <div>
+                            <div class="text-[11px] text-slate-400">Servizi Non Attivi</div>
+                            <div id="srv-kpi-inactive" class="text-xl font-bold text-white">0</div>
+                        </div>
+                    </div>
+
+                    <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4 flex items-center gap-3.5">
+                        <div class="w-11 h-11 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shrink-0">
+                            <i class="fa-regular fa-clock text-lg"></i>
+                        </div>
+                        <div>
+                            <div class="text-[11px] text-slate-400">Uptime Medio</div>
+                            <div id="srv-kpi-uptime" class="text-xl font-bold text-white">99.98%</div>
+                        </div>
+                    </div>
+
+                    <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4 flex items-center gap-3.5">
+                        <div class="w-11 h-11 rounded-lg bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 shrink-0">
+                            <i class="fa-solid fa-microchip text-lg"></i>
+                        </div>
+                        <div>
+                            <div class="text-[11px] text-slate-400">Utilizzo Risorse</div>
+                            <div id="srv-kpi-resources" class="text-sm font-bold text-white mt-0.5">CPU 12% &bull; RAM 32%</div>
+                        </div>
+                    </div>
+
+                    <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4 flex items-center gap-3.5">
+                        <div class="w-11 h-11 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
+                            <i class="fa-solid fa-shield-halved text-lg"></i>
+                        </div>
+                        <div>
+                            <div class="text-[11px] text-slate-400">Servizi Monitorati</div>
+                            <div id="srv-kpi-monitored" class="text-xl font-bold text-white">6 / 6</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab categorie servizi -->
+                <div id="services-category-tabs" class="flex gap-2 border-b border-[#2a2e3f] overflow-x-auto">
+                    <button type="button" data-cat="Panoramica" onclick="selectServicesCategory('Panoramica', this)"
+                        class="srv-cat-tab px-4 py-2.5 text-xs font-medium text-blue-400 border-b-2 border-blue-500 whitespace-nowrap">
+                        Panoramica
+                    </button>
+                    <button type="button" data-cat="Servizi di Sistema" onclick="selectServicesCategory('Servizi di Sistema', this)"
+                        class="srv-cat-tab px-4 py-2.5 text-xs font-medium text-slate-400 hover:text-slate-200 border-b-2 border-transparent whitespace-nowrap">
+                        Servizi di Sistema
+                    </button>
+                    <button type="button" data-cat="Servizi Applicativi" onclick="selectServicesCategory('Servizi Applicativi', this)"
+                        class="srv-cat-tab px-4 py-2.5 text-xs font-medium text-slate-400 hover:text-slate-200 border-b-2 border-transparent whitespace-nowrap">
+                        Servizi Applicativi
+                    </button>
+                    <button type="button" data-cat="Integrazioni" onclick="selectServicesCategory('Integrazioni', this)"
+                        class="srv-cat-tab px-4 py-2.5 text-xs font-medium text-slate-400 hover:text-slate-200 border-b-2 border-transparent whitespace-nowrap">
+                        Integrazioni
+                    </button>
+                    <button type="button" data-cat="Certificati SSL" onclick="selectServicesCategory('Certificati SSL', this)"
+                        class="srv-cat-tab px-4 py-2.5 text-xs font-medium text-slate-400 hover:text-slate-200 border-b-2 border-transparent whitespace-nowrap">
+                        Certificati SSL
+                    </button>
+                    <button type="button" data-cat="Email e Notifiche" onclick="selectServicesCategory('Email e Notifiche', this)"
+                        class="srv-cat-tab px-4 py-2.5 text-xs font-medium text-slate-400 hover:text-slate-200 border-b-2 border-transparent whitespace-nowrap">
+                        Email e Notifiche
+                    </button>
+                </div>
+
+                <!-- Griglia principale: Elenco Servizi (sinistra) + Dettaglio Servizio (destra) -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+                    <!-- Elenco Servizi -->
+                    <div class="lg:col-span-5 bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4 flex flex-col space-y-4">
+                        <h3 class="text-sm font-semibold text-white">Elenco Servizi</h3>
+
+                        <div class="flex items-center gap-2">
+                            <div class="relative flex-1">
+                                <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-500 text-xs"></i>
+                                <input id="service-search-input" type="text" oninput="renderServicesList()" placeholder="Cerca servizio..."
+                                    class="w-full bg-[#0f111a] border border-[#2a2e3f] text-xs text-white pl-8 pr-3 py-2 rounded-lg outline-none focus:border-blue-500">
+                            </div>
+                            <button type="button" onclick="openAddServiceModal()"
+                                class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium px-3.5 py-2 rounded-lg flex items-center gap-1.5 shrink-0 transition-colors">
+                                <i class="fa-solid fa-plus text-[11px]"></i> Aggiungi Servizio
+                            </button>
+                        </div>
+
+                        <div id="services-list-container" class="space-y-2">
+                            <!-- Popolato da app.js -->
+                        </div>
+                    </div>
+
+                    <!-- Pannello Dettaglio Servizio -->
+                    <div id="service-detail-panel" class="lg:col-span-7 bg-[#181b26] border border-[#2a2e3f] rounded-xl p-5 space-y-5">
+                        <!-- Popolato da app.js -->
+                    </div>
+                </div>
+
+                <!-- Riga inferiore: Stato Generale dei Servizi + Attività Recenti -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+                    <!-- Stato Generale dei Servizi -->
+                    <div class="lg:col-span-5 bg-[#181b26] border border-[#2a2e3f] rounded-xl p-5">
+                        <h3 class="text-sm font-semibold text-white mb-4">Stato Generale dei Servizi</h3>
+                        <div class="flex items-center justify-around gap-6 py-2">
+                            <div class="relative w-32 h-32 flex items-center justify-center shrink-0">
+                                <svg class="w-32 h-32 -rotate-90" viewBox="0 0 100 100">
+                                    <circle cx="50" cy="50" r="38" fill="none" stroke="#2a2e3f" stroke-width="10" />
+                                    <circle id="srv-donut-active" cx="50" cy="50" r="38" fill="none" stroke="#10b981" stroke-width="10"
+                                        stroke-dasharray="238.76" stroke-dashoffset="0" stroke-linecap="round" />
+                                </svg>
+                                <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                                    <span id="srv-donut-total" class="text-2xl font-bold text-white leading-none">6</span>
+                                    <span class="text-[11px] text-slate-400 mt-1">Servizi</span>
+                                </div>
+                            </div>
+
+                            <div class="flex-1 max-w-[200px] space-y-3 text-xs">
+                                <div class="flex items-center justify-between">
+                                    <span class="flex items-center gap-2 text-slate-300">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> Attivi
+                                    </span>
+                                    <span id="srv-count-active" class="font-semibold text-white">6</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span class="flex items-center gap-2 text-slate-300">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span> Non Attivi
+                                    </span>
+                                    <span id="srv-count-inactive" class="font-semibold text-white">0</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span class="flex items-center gap-2 text-slate-300">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span> Manutenzione
+                                    </span>
+                                    <span id="srv-count-maintenance" class="font-semibold text-white">0</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Attività Recenti Servizi -->
+                    <div class="lg:col-span-7 bg-[#181b26] border border-[#2a2e3f] rounded-xl p-5">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-sm font-semibold text-white">Attività Recenti</h3>
+                            <button type="button" onclick="openAllActivitiesModal()" class="text-xs text-blue-400 hover:underline">
+                                Vedi Tutti &rarr;
+                            </button>
+                        </div>
+                        <div id="services-recent-activities" class="space-y-3 text-xs">
+                            <!-- Popolato da app.js -->
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+            <!-- FINE VISTA SERVIZI -->
 
         </div>
     </main>
@@ -637,6 +824,62 @@
   </div>
 </div>
 
+<!-- Modale Aggiungi Servizio -->
+<div id="add-service-modal" class="fixed inset-0 z-50 hidden bg-black/70 flex items-center justify-center p-4">
+    <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl w-full max-w-md p-6 text-slate-200 shadow-2xl space-y-4">
+        <div class="flex items-center justify-between border-b border-[#2a2e3f] pb-3">
+            <h3 class="text-base font-bold text-white">Aggiungi Servizio</h3>
+            <button type="button" onclick="closeAddServiceModal()" class="text-slate-400 hover:text-white text-lg">&times;</button>
+        </div>
+        <form id="add-service-form" onsubmit="submitNewService(event)" class="space-y-3 text-xs">
+            <div>
+                <label class="block text-slate-400 mb-1">Nome Servizio (systemd / pm2)</label>
+                <input id="new-srv-name" type="text" required placeholder="es. redis-server"
+                    class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white outline-none focus:border-blue-500">
+            </div>
+            <div>
+                <label class="block text-slate-400 mb-1">Etichetta visualizzata</label>
+                <input id="new-srv-label" type="text" required placeholder="es. Redis"
+                    class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white outline-none focus:border-blue-500">
+            </div>
+            <div>
+                <label class="block text-slate-400 mb-1">Descrizione</label>
+                <input id="new-srv-desc" type="text" required placeholder="es. Cache e sessioni"
+                    class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white outline-none focus:border-blue-500">
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-slate-400 mb-1">Porta</label>
+                    <input id="new-srv-port" type="text" placeholder="es. 6379"
+                        class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-slate-400 mb-1">Categoria</label>
+                    <select id="new-srv-category"
+                        class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white outline-none focus:border-blue-500">
+                        <option value="Servizi di Sistema">Servizi di Sistema</option>
+                        <option value="Servizi Applicativi">Servizi Applicativi</option>
+                        <option value="Integrazioni">Integrazioni</option>
+                        <option value="Certificati SSL">Certificati SSL</option>
+                        <option value="Email e Notifiche">Email e Notifiche</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="block text-slate-400 mb-1">Percorso Configurazione</label>
+                <input id="new-srv-config" type="text" placeholder="es. /etc/redis/redis.conf"
+                    class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white outline-none focus:border-blue-500">
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-[#2a2e3f]">
+                <button type="button" onclick="closeAddServiceModal()"
+                    class="px-4 py-2 rounded-lg bg-[#1f2333] hover:bg-[#2a2e3f] text-slate-300">Annulla</button>
+                <button type="submit"
+                    class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium">Salva</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
 document.addEventListener('DOMContentLoaded', () => {
   const box = document.getElementById('view-projects');
@@ -659,22 +902,18 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 </script>
 
-
-
-
-
-
-
-
-
-
     <script>
         async function loadComponent(containerId, filePath) {
             try {
                 const response = await fetch(filePath);
                 if (!response.ok) throw new Error(`Errore nel caricamento di ${filePath}`);
                 const html = await response.text();
-                document.getElementById(containerId).innerHTML = html;
+                const container = document.getElementById(containerId);
+                container.innerHTML = html;
+                const headerEl = container.querySelector('header');
+                if (headerEl) {
+                    headerEl.classList.add('w-full');
+                }
             } catch (error) {
                 console.error(error);
             }
@@ -692,10 +931,10 @@ document.addEventListener('DOMContentLoaded', () => {
             setTimeout(() => {
                 const navDashboard = document.getElementById('nav-dashboard');
                 const navVps = document.getElementById('nav-vps');
-                const viewDashboard = document.getElementById('view-dashboard');
-                const viewVps = document.getElementById('view-vps');
+                const navServices = document.getElementById('nav-services') || document.querySelector('#sidebar-container a[href*="services"], #sidebar-container a[onclick*="services"]');
 
                 function updateActiveMenu(activeElement) {
+                    if (!activeElement) return;
                     document.querySelectorAll('#sidebar-container a').forEach(el => {
                         el.classList.remove('bg-blue-600', 'text-white');
                         el.classList.add('text-slate-400', 'hover:bg-[#1f2333]');
@@ -706,16 +945,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 if (navDashboard) navDashboard.addEventListener('click', (e) => {
                     e.preventDefault();
-                    viewVps.classList.add('hidden');
-                    viewDashboard.classList.remove('hidden');
+                    showMainSection('view-dashboard');
                     updateActiveMenu(navDashboard);
                 });
 
                 if (navVps) navVps.addEventListener('click', (e) => {
                     e.preventDefault();
-                    viewDashboard.classList.add('hidden');
-                    viewVps.classList.remove('hidden');
+                    showMainSection('view-vps');
                     updateActiveMenu(navVps);
+                });
+
+                if (navServices) navServices.addEventListener('click', async (e) => {
+                    e.preventDefault();
+                    showMainSection('view-services');
+                    updateActiveMenu(navServices);
+                    if (typeof loadServicesView === 'function') {
+                        await loadServicesView();
+                    }
                 });
             }, 500);
         });

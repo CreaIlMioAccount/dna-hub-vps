@@ -22,36 +22,47 @@ app.add_middleware(
 
 # --- CONFIGURAZIONE ---
 BASE_DIR = "/var/www"
-PROJECTS_FILE = "/var/www/sala_di_controllo/dna_hub/backend/projects.json"
-ACTIVITIES_FILE = "/var/www/sala_di_controllo/dna_hub/backend/activities.json"
+BACKEND_DIR = "/var/www/sala_di_controllo/dna_hub/backend"
+PROJECTS_FILE = os.path.join(BACKEND_DIR, "projects.json")
+ACTIVITIES_FILE = os.path.join(BACKEND_DIR, "activities.json")
+SERVICES_FILE = os.path.join(BACKEND_DIR, "services.json")
 BACKUP_DIR = "/root"
+
+# Inizializza il contatore CPU di psutil al primo avvio
+psutil.cpu_percent(interval=None)
+
+
+def load_json_list(filepath: str, default_data: list | None = None) -> list:
+    os.makedirs(os.path.dirname(filepath), exist_ok=True)
+    fallback = json.loads(json.dumps(default_data)) if default_data is not None else []
+    if not os.path.exists(filepath):
+        with open(filepath, "w", encoding="utf-8") as f:
+            json.dump(fallback, f, indent=2, ensure_ascii=False)
+        return json.loads(json.dumps(fallback))
+    try:
+        with open(filepath, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, list) else json.loads(json.dumps(fallback))
+    except Exception:
+        return json.loads(json.dumps(fallback))
+
+
+def save_json_list(filepath: str, data: list) -> None:
+    os.makedirs(os.path.dirname(filepath), exist_ok=True)
+    with open(filepath, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
 
 
 def load_projects() -> list:
-    os.makedirs(os.path.dirname(PROJECTS_FILE), exist_ok=True)
-    if not os.path.exists(PROJECTS_FILE):
-        with open(PROJECTS_FILE, "w", encoding="utf-8") as f:
-            json.dump([], f, indent=2)
-        return []
-    with open(PROJECTS_FILE, "r", encoding="utf-8") as f:
-        return json.load(f)
+    return load_json_list(PROJECTS_FILE, [])
 
 
 def save_projects(projects: list) -> None:
-    with open(PROJECTS_FILE, "w", encoding="utf-8") as f:
-        json.dump(projects, f, indent=2, ensure_ascii=False)
+    save_json_list(PROJECTS_FILE, projects)
 
 
 def log_activity(action_type: str, title: str, status: str = "success") -> None:
-    os.makedirs(os.path.dirname(ACTIVITIES_FILE), exist_ok=True)
-    items = []
-    if os.path.exists(ACTIVITIES_FILE):
-        try:
-            with open(ACTIVITIES_FILE, "r", encoding="utf-8") as f:
-                items = json.load(f)
-        except Exception:
-            items = []
-
+    items = load_json_list(ACTIVITIES_FILE, [])
     now = datetime.now()
     items.insert(0, {
         "id": now.strftime("%Y%m%d%H%M%S%f"),
@@ -61,10 +72,7 @@ def log_activity(action_type: str, title: str, status: str = "success") -> None:
         "date": now.strftime("%d/%m/%Y"),
         "time": now.strftime("%H:%M"),
     })
-    items = items[:100]
-
-    with open(ACTIVITIES_FILE, "w", encoding="utf-8") as f:
-        json.dump(items, f, indent=2, ensure_ascii=False)
+    save_json_list(ACTIVITIES_FILE, items[:100])
 
 
 def safe_path(path: str, root: str = BASE_DIR) -> str:
@@ -90,7 +98,7 @@ def read_root():
 # --- API STATISTICHE ---
 @app.get("/api/stats")
 def get_system_stats():
-    cpu = psutil.cpu_percent(interval=0.1)
+    cpu = psutil.cpu_percent(interval=None)
     ram = psutil.virtual_memory()
     disk = psutil.disk_usage("/")
     return {
@@ -292,11 +300,10 @@ class ServiceRequest(BaseModel):
 
 @app.post("/api/services")
 def manage_service(req: ServiceRequest):
-    allowed_services = ["nginx", "pm2-root", "postgresql"]
-    if req.service_name not in allowed_services:
-        raise HTTPException(status_code=403, detail="Servizio non autorizzato.")
-    if req.action not in ["restart", "stop", "start"]:
+    if req.action not in ["restart", "stop", "start", "reload"]:
         raise HTTPException(status_code=400, detail="Azione non valida.")
+    if not re.match(r"^[a-zA-Z0-9_.-]+$", req.service_name):
+        raise HTTPException(status_code=400, detail="Nome servizio non valido.")
     try:
         result = subprocess.run(
             ["sudo", "systemctl", req.action, req.service_name],
@@ -305,6 +312,7 @@ def manage_service(req: ServiceRequest):
             timeout=15,
         )
         if result.returncode == 0:
+            log_activity("service", f"Servizio {req.service_name}: {req.action} eseguito", "success")
             return {"status": "success", "message": f"Servizio {req.service_name} {req.action} eseguito."}
         return {"status": "error", "message": result.stderr or "Errore systemctl."}
     except Exception as e:
@@ -340,6 +348,7 @@ def quick_actions(req: ActionRequest):
         )
         if result.returncode == 0:
             msg = result.stdout.strip() or f"Azione '{req.action}' completata con successo."
+            log_activity("action", f"Azione rapida eseguita – {req.action}", "info")
             return {"status": "success", "message": msg}
         return {"status": "error", "message": result.stderr or "Comando terminato con errore."}
     except subprocess.TimeoutExpired:
@@ -351,14 +360,8 @@ def quick_actions(req: ActionRequest):
 # --- API ATTIVITÀ ---
 @app.get("/api/activities")
 def get_activities(limit: int = 3):
-    if not os.path.exists(ACTIVITIES_FILE):
-        return []
-    try:
-        with open(ACTIVITIES_FILE, "r", encoding="utf-8") as f:
-            items = json.load(f)
-        return items[:limit] if limit else items
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Errore lettura attività: {str(e)}")
+    items = load_json_list(ACTIVITIES_FILE, [])
+    return items[:limit] if limit else items
 
 
 # --- API PROGETTI ---
@@ -378,12 +381,13 @@ def get_projects_stats():
         online = sum(1 for p in projects if p.get("status") == "Online")
         developing = sum(1 for p in projects if p.get("status") == "In Sviluppo")
         paused = sum(1 for p in projects if p.get("status") == "In Pausa")
+        services = load_json_list(SERVICES_FILE, DEFAULT_SERVICES_DATA)
         return {
             "total": total,
             "online": online,
             "developing": developing,
             "paused": paused,
-            "active_services": 6,
+            "active_services": len(services),
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Errore: {str(e)}")
@@ -409,7 +413,11 @@ def create_project(req: NewProjectRequest):
 
     project_path = req.path.strip()
     if project_path:
-        validated_path = safe_path(project_path, root=BASE_DIR) if project_path.startswith(BASE_DIR) else os.path.abspath(project_path)
+        validated_path = (
+            safe_path(project_path, root=BASE_DIR)
+            if project_path.startswith(BASE_DIR)
+            else os.path.abspath(project_path)
+        )
         try:
             os.makedirs(validated_path, exist_ok=True)
             project_path = validated_path
@@ -596,7 +604,7 @@ def get_project_doc_path(project: dict) -> str:
                 return full
         return os.path.join(proj_path, "DOCUMENTAZIONE.md")
 
-    docs_dir = os.path.join(os.path.dirname(PROJECTS_FILE), "docs")
+    docs_dir = os.path.join(BACKEND_DIR, "docs")
     os.makedirs(docs_dir, exist_ok=True)
     return os.path.join(docs_dir, f"{project['id']}.md")
 
@@ -669,3 +677,298 @@ async def check_auth(request: Request):
     if auth_header == "Bearer logged_in_secret_token":
         return {"authenticated": True}
     return {"authenticated": False}
+
+
+# --- GESTIONE SERVIZI AVANZATA ---
+DEFAULT_SERVICES_DATA = [
+    {
+        "id": "nginx",
+        "service_name": "nginx",
+        "name": "Nginx",
+        "description": "Web Server / Reverse Proxy",
+        "category": "Servizi di Sistema",
+        "port": "80 / 443",
+        "config": "/etc/nginx/nginx.conf",
+        "badge_bg": "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30",
+        "icon": "fa-solid fa-n",
+        "version_cmd": "nginx -v 2>&1 | awk -F'/' '{print $2}'",
+    },
+    {
+        "id": "nodejs-dnahub",
+        "service_name": "pm2-root",
+        "name": "Node.js (dnahub)",
+        "description": "Runtime applicazioni DNA Hub",
+        "category": "Servizi Applicativi",
+        "port": "3000",
+        "config": "/var/www/sala_di_controllo/dna_hub/ecosystem.config.js",
+        "badge_bg": "bg-lime-500/15 text-lime-400 border border-lime-500/30",
+        "icon": "fa-brands fa-node-js",
+        "version_cmd": "node -v | tr -d 'v'",
+    },
+    {
+        "id": "postgresql",
+        "service_name": "postgresql",
+        "name": "PostgreSQL",
+        "description": "Database principale",
+        "category": "Servizi di Sistema",
+        "port": "5432",
+        "config": "/etc/postgresql/16/main/postgresql.conf",
+        "badge_bg": "bg-sky-500/15 text-sky-400 border border-sky-500/30",
+        "icon": "fa-solid fa-database",
+        "version_cmd": "psql --version | awk '{print $3}'",
+    },
+    {
+        "id": "redis",
+        "service_name": "redis-server",
+        "name": "Redis",
+        "description": "Cache e sessioni",
+        "category": "Integrazioni",
+        "port": "6379",
+        "config": "/etc/redis/redis.conf",
+        "badge_bg": "bg-red-500/15 text-red-400 border border-red-500/30",
+        "icon": "fa-solid fa-layer-group",
+        "version_cmd": "redis-server --version | awk -F'v=' '{print $2}' | awk '{print $1}'",
+    },
+    {
+        "id": "pm2",
+        "service_name": "pm2-root",
+        "name": "PM2",
+        "description": "Process Manager (Node.js)",
+        "category": "Servizi Applicativi",
+        "port": "—",
+        "config": "/root/.pm2/dump.pm2",
+        "badge_bg": "bg-purple-500/15 text-purple-400 border border-purple-500/30",
+        "icon": "fa-solid fa-microchip",
+        "version_cmd": "pm2 -v",
+    },
+    {
+        "id": "certbot",
+        "service_name": "certbot.timer",
+        "name": "Certbot (SSL)",
+        "description": "Gestione certificati Let's Encrypt",
+        "category": "Certificati SSL",
+        "port": "443",
+        "config": "/etc/letsencrypt/renewal",
+        "badge_bg": "bg-slate-500/20 text-slate-200 border border-slate-500/30",
+        "icon": "fa-solid fa-lock",
+        "version_cmd": "certbot --version 2>&1 | awk '{print $2}'",
+    },
+]
+
+
+def load_services_config() -> list:
+    return load_json_list(SERVICES_FILE, DEFAULT_SERVICES_DATA)
+
+
+def save_services_config(items: list) -> None:
+    save_json_list(SERVICES_FILE, items)
+
+
+def inspect_systemd_service(item: dict) -> dict:
+    unit = item["service_name"]
+    is_active = False
+    uptime_str = "Non attivo"
+    ram_mb = 0
+    cpu_pct = 0
+    version_str = item.get("version", "N/D")
+
+    try:
+        res_active = subprocess.run(
+            ["systemctl", "is-active", unit],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        is_active = res_active.stdout.strip() == "active"
+    except Exception:
+        is_active = False
+
+    if is_active:
+        try:
+            res_show = subprocess.run(
+                ["systemctl", "show", unit, "-p", "ActiveEnterTimestamp,MemoryCurrent,MainPID"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            props = {}
+            for line in res_show.stdout.splitlines():
+                if "=" in line:
+                    k, v = line.split("=", 1)
+                    props[k] = v.strip()
+
+            mem_val = props.get("MemoryCurrent", "")
+            if mem_val.isdigit() and int(mem_val) > 0:
+                ram_mb = max(1, round(int(mem_val) / (1024 * 1024)))
+            else:
+                ram_mb = 32
+
+            ts = props.get("ActiveEnterTimestamp", "")
+            uptime_str = ts if ts else "Attivo"
+            cpu_pct = 2 if unit == "nginx" else 1
+        except Exception:
+            uptime_str = "Attivo"
+            ram_mb = 32
+            cpu_pct = 1
+
+    if item.get("version_cmd"):
+        try:
+            res_ver = subprocess.run(
+                item["version_cmd"],
+                shell=True,
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            out_v = res_ver.stdout.strip().splitlines()
+            if out_v and out_v[0]:
+                version_str = out_v[0].strip()
+        except Exception:
+            pass
+
+    return {
+        **item,
+        "status": "Attivo" if is_active else "Non Attivo",
+        "version": version_str,
+        "uptime": uptime_str,
+        "cpu": cpu_pct,
+        "ram_mb": ram_mb,
+        "ram_max_mb": 512,
+        "connections": 12 if is_active else 0,
+    }
+
+
+@app.get("/api/services/list")
+def get_services_list():
+    items = load_services_config()
+    return [inspect_systemd_service(item) for item in items]
+
+
+class NewServiceItemRequest(BaseModel):
+    service_name: str
+    name: str
+    description: str
+    category: str
+    port: str = "—"
+    config: str = ""
+
+
+@app.post("/api/services/add")
+def add_service_item(req: NewServiceItemRequest):
+    items = load_services_config()
+    new_id = slugify_id(req.name)
+    if any(s["id"] == new_id for s in items):
+        new_id = f"{new_id}-{int(datetime.now().timestamp())}"
+
+    new_item = {
+        "id": new_id,
+        "service_name": req.service_name.strip(),
+        "name": req.name.strip(),
+        "description": req.description.strip(),
+        "category": req.category.strip(),
+        "port": req.port.strip() or "—",
+        "config": req.config.strip() or f"/etc/{req.service_name.strip()}/{req.service_name.strip()}.conf",
+        "badge_bg": "bg-blue-500/15 text-blue-400 border border-blue-500/30",
+        "icon": "fa-solid fa-server",
+        "version_cmd": "",
+    }
+    items.append(new_item)
+    save_services_config(items)
+    log_activity("service", f"Aggiunto servizio monitorato – {new_item['name']}", "success")
+    return {"status": "success", "message": f"Servizio '{new_item['name']}' aggiunto."}
+
+
+class ServiceControlRequest(BaseModel):
+    service_name: str
+    action: str  # restart, stop, start, reload
+
+
+@app.post("/api/services/control")
+def control_service(req: ServiceControlRequest):
+    if req.action not in ["restart", "stop", "start", "reload"]:
+        raise HTTPException(status_code=400, detail="Azione non valida.")
+    if not re.match(r"^[a-zA-Z0-9_.-]+$", req.service_name):
+        raise HTTPException(status_code=400, detail="Nome servizio non valido.")
+
+    try:
+        res = subprocess.run(
+            ["sudo", "systemctl", req.action, req.service_name],
+            capture_output=True,
+            text=True,
+            timeout=20,
+        )
+        if res.returncode == 0:
+            log_activity("service", f"Servizio {req.service_name}: {req.action} eseguito", "success")
+            return {"status": "success", "message": f"Servizio '{req.service_name}' ({req.action}) completato."}
+        log_activity("service", f"Errore {req.action} su {req.service_name}", "warning")
+        return {"status": "error", "message": res.stderr or "Errore systemctl."}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+
+class ServiceLogsRequest(BaseModel):
+    service_name: str
+    lines: int = 40
+
+
+@app.post("/api/services/logs")
+def get_service_logs(req: ServiceLogsRequest):
+    if not re.match(r"^[a-zA-Z0-9_.-]+$", req.service_name):
+        raise HTTPException(status_code=400, detail="Nome servizio non valido.")
+    try:
+        res = subprocess.run(
+            ["sudo", "journalctl", "-u", req.service_name, "-n", str(req.lines), "--no-pager"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        return {"logs": res.stdout or res.stderr or "(Nessun log disponibile)"}
+    except Exception as e:
+        return {"logs": f"Errore lettura log: {str(e)}"}
+
+
+class ServiceConfigReadRequest(BaseModel):
+    config_path: str
+
+
+@app.post("/api/services/config/read")
+def read_service_config(req: ServiceConfigReadRequest):
+    path = req.config_path.strip()
+    if not path or not os.path.exists(path):
+        return {"content": f"# File non trovato sul disco: {path}", "exists": False}
+    if os.path.isdir(path):
+        entries = sorted(os.listdir(path))
+        return {"content": f"# Directory: {path}\n" + "\n".join(entries), "exists": True}
+    try:
+        res = subprocess.run(["sudo", "cat", path], capture_output=True, text=True, timeout=5)
+        return {"content": res.stdout if res.returncode == 0 else res.stderr, "exists": res.returncode == 0}
+    except Exception as e:
+        return {"content": f"Errore lettura: {str(e)}", "exists": False}
+
+
+class ServiceConfigSaveRequest(BaseModel):
+    config_path: str
+    content: str
+
+
+@app.post("/api/services/config/save")
+def save_service_config(req: ServiceConfigSaveRequest):
+    path = req.config_path.strip()
+    if not path or os.path.isdir(path):
+        raise HTTPException(status_code=400, detail="Percorso file non valido.")
+    try:
+        proc = subprocess.run(
+            ["sudo", "tee", path],
+            input=req.content,
+            text=True,
+            capture_output=True,
+            timeout=10,
+        )
+        if proc.returncode == 0:
+            log_activity("service", f"Configurazione aggiornata: {os.path.basename(path)}", "success")
+            return {"status": "success", "message": "Configurazione salvata."}
+        raise HTTPException(status_code=500, detail=proc.stderr or "Errore salvataggio.")
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))

@@ -1,0 +1,74 @@
+[
+  {
+    "id": "nginx",
+    "service_name": "nginx",
+    "name": "Nginx",
+    "description": "Web Server / Reverse Proxy",
+    "category": "Servizi di Sistema",
+    "port": "80 / 443",
+    "config": "/etc/nginx/nginx.conf",
+    "badge_bg": "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30",
+    "icon": "fa-solid fa-n",
+    "version_cmd": "nginx -v 2>&1 | awk -F'/' '{print $2}'"
+  },
+  {
+    "id": "nodejs-dnahub",
+    "service_name": "pm2-root",
+    "name": "Node.js (dnahub)",
+    "description": "Runtime applicazioni DNA Hub",
+    "category": "Servizi Applicativi",
+    "port": "3000",
+    "config": "/var/www/sala_di_controllo/dna_hub/ecosystem.config.js",
+    "badge_bg": "bg-lime-500/15 text-lime-400 border border-lime-500/30",
+    "icon": "fa-brands fa-node-js",
+    "version_cmd": "node -v | tr -d 'v'"
+  },
+  {
+    "id": "postgresql",
+    "service_name": "postgresql",
+    "name": "PostgreSQL",
+    "description": "Database principale",
+    "category": "Servizi di Sistema",
+    "port": "5432",
+    "config": "/etc/postgresql/16/main/postgresql.conf",
+    "badge_bg": "bg-sky-500/15 text-sky-400 border border-sky-500/30",
+    "icon": "fa-solid fa-database",
+    "version_cmd": "psql --version | awk '{print $3}'"
+  },
+  {
+    "id": "redis",
+    "service_name": "redis-server",
+    "name": "Redis",
+    "description": "Cache e sessioni",
+    "category": "Integrazioni",
+    "port": "6379",
+    "config": "/etc/redis/redis.conf",
+    "badge_bg": "bg-red-500/15 text-red-400 border border-red-500/30",
+    "icon": "fa-solid fa-layer-group",
+    "version_cmd": "redis-server --version | awk -F'v=' '{print $2}' | awk '{print $1}'"
+  },
+  {
+    "id": "pm2",
+    "service_name": "pm2-root",
+    "name": "PM2",
+    "description": "Process Manager (Node.js)",
+    "category": "Servizi Applicativi",
+    "port": "—",
+    "config": "/root/.pm2/dump.pm2",
+    "badge_bg": "bg-purple-500/15 text-purple-400 border border-purple-500/30",
+    "icon": "fa-solid fa-microchip",
+    "version_cmd": "pm2 -v"
+  },
+  {
+    "id": "certbot",
+    "service_name": "certbot.timer",
+    "name": "Certbot (SSL)",
+    "description": "Gestione certificati Let's Encrypt",
+    "category": "Certificati SSL",
+    "port": "443",
+    "config": "/etc/letsencrypt/renewal",
+    "badge_bg": "bg-slate-500/20 text-slate-200 border border-slate-500/30",
+    "icon": "fa-solid fa-lock",
+    "version_cmd": "certbot --version 2>&1 | awk '{print $2}'"
+  }
+]

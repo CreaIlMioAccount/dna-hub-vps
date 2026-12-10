@@ -1,5 +1,13 @@
 [
   {
+    "id": "20261210122016905768",
+    "type": "backup",
+    "title": "Backup eseguito – La Pompeiana 2",
+    "status": "success",
+    "date": "10/12/2026",
+    "time": "12:20"
+  },
+  {
     "id": "20261210115934422371",
     "type": "delete",
     "title": "Progetto eliminato – Prova nuovo progetto",
