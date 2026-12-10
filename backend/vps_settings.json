@@ -1,0 +1,12 @@
+{
+  "hostname": "Server-DNA",
+  "ip_address": "",
+  "provider": "Aruba Cloud",
+  "os_version": "Ubuntu 22.04 LTS",
+  "ssh_port": 22,
+  "auto_updates": true,
+  "firewall_enabled": true,
+  "fail2ban_enabled": true,
+  "swap_size_mb": 2048,
+  "timezone": "Europe/Rome"
+}

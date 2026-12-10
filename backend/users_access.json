@@ -1,0 +1,454 @@
+{
+  "users": [
+    {
+      "id": "usr-andrea",
+      "name": "Andrea Di Napoli",
+      "email": "email@dnainformatica.com",
+      "role": "Super Admin",
+      "status": "Attivo",
+      "last_access": "Oggi, 18:12",
+      "phone": "+39 391 47 37  916",
+      "department": "Direzione Tecnica",
+      "notes": "Account amministratore principale DNA Hub.",
+      "permissions": {
+        "dashboard": {
+          "view": true,
+          "create": true,
+          "edit": true,
+          "delete": true
+        },
+        "projects": {
+          "view": true,
+          "create": true,
+          "edit": true,
+          "delete": true
+        },
+        "vps": {
+          "view": true,
+          "create": true,
+          "edit": true,
+          "delete": true
+        },
+        "services": {
+          "view": true,
+          "create": true,
+          "edit": true,
+          "delete": true
+        },
+        "knowledge": {
+          "view": true,
+          "create": true,
+          "edit": true,
+          "delete": true
+        },
+        "users": {
+          "view": true,
+          "create": true,
+          "edit": true,
+          "delete": true
+        },
+        "settings": {
+          "view": true,
+          "create": true,
+          "edit": true,
+          "delete": true
+        }
+      },
+      "sessions": [
+        {
+          "id": "ses-101",
+          "device": "Windows 11 • Edge",
+          "ip": "81.127.84.109",
+          "location": "Pompei, IT",
+          "last_active": "Attiva ora"
+        },
+        {
+          "id": "ses-102",
+          "device": "SSH / CLI VPS-DNA",
+          "ip": "188.213.XX.XX",
+          "location": "Server-DNA",
+          "last_active": "Oggi, 17:40"
+        }
+      ]
+    },
+    {
+      "id": "usr-mario",
+      "name": "Mario Rossi",
+      "email": "mario.rossi@dnainformatica.com",
+      "role": "Admin",
+      "status": "Attivo",
+      "last_access": "Oggi, 16:05",
+      "phone": "+39 333 000 0002",
+      "department": "Infrastruttura & DevOps",
+      "notes": "Gestione deploy e manutenzione servizi.",
+      "permissions": {
+        "dashboard": {
+          "view": true,
+          "create": false,
+          "edit": false,
+          "delete": false
+        },
+        "projects": {
+          "view": true,
+          "create": true,
+          "edit": true,
+          "delete": false
+        },
+        "vps": {
+          "view": true,
+          "create": true,
+          "edit": true,
+          "delete": false
+        },
+        "services": {
+          "view": true,
+          "create": true,
+          "edit": true,
+          "delete": false
+        },
+        "knowledge": {
+          "view": true,
+          "create": true,
+          "edit": true,
+          "delete": true
+        },
+        "users": {
+          "view": true,
+          "create": false,
+          "edit": false,
+          "delete": false
+        },
+        "settings": {
+          "view": true,
+          "create": false,
+          "edit": true,
+          "delete": false
+        }
+      },
+      "sessions": [
+        {
+          "id": "ses-201",
+          "device": "macOS • Chrome",
+          "ip": "93.42.18.14",
+          "location": "Napoli, IT",
+          "last_active": "Oggi, 16:05"
+        }
+      ]
+    },
+    {
+      "id": "usr-luca",
+      "name": "Luca Verdi",
+      "email": "luca.verdi@dnainformatica.com",
+      "role": "Collaboratore",
+      "status": "Attivo",
+      "last_access": "Ieri, 19:20",
+      "phone": "+39 333 000 0003",
+      "department": "Sviluppo Web",
+      "notes": "Sviluppo applicazioni e documentazione.",
+      "permissions": {
+        "dashboard": {
+          "view": true,
+          "create": false,
+          "edit": false,
+          "delete": false
+        },
+        "projects": {
+          "view": true,
+          "create": true,
+          "edit": true,
+          "delete": false
+        },
+        "vps": {
+          "view": true,
+          "create": false,
+          "edit": false,
+          "delete": false
+        },
+        "services": {
+          "view": true,
+          "create": false,
+          "edit": false,
+          "delete": false
+        },
+        "knowledge": {
+          "view": true,
+          "create": true,
+          "edit": true,
+          "delete": false
+        },
+        "users": {
+          "view": false,
+          "create": false,
+          "edit": false,
+          "delete": false
+        },
+        "settings": {
+          "view": false,
+          "create": false,
+          "edit": false,
+          "delete": false
+        }
+      },
+      "sessions": []
+    },
+    {
+      "id": "usr-giulia",
+      "name": "Giulia Ferrara",
+      "email": "giulia.ferrara@dnainformatica.com",
+      "role": "Collaboratore",
+      "status": "Attivo",
+      "last_access": "09/12/2026, 15:48",
+      "phone": "+39 333 000 0004",
+      "department": "Sviluppo & Knowledge",
+      "notes": "Redazione procedure e case study.",
+      "permissions": {
+        "dashboard": {
+          "view": true,
+          "create": false,
+          "edit": false,
+          "delete": false
+        },
+        "projects": {
+          "view": true,
+          "create": true,
+          "edit": true,
+          "delete": false
+        },
+        "vps": {
+          "view": true,
+          "create": false,
+          "edit": false,
+          "delete": false
+        },
+        "services": {
+          "view": true,
+          "create": false,
+          "edit": false,
+          "delete": false
+        },
+        "knowledge": {
+          "view": true,
+          "create": true,
+          "edit": true,
+          "delete": false
+        },
+        "users": {
+          "view": false,
+          "create": false,
+          "edit": false,
+          "delete": false
+        },
+        "settings": {
+          "view": false,
+          "create": false,
+          "edit": false,
+          "delete": false
+        }
+      },
+      "sessions": []
+    },
+    {
+      "id": "usr-bianca",
+      "name": "Bianca Marino",
+      "email": "bianca.marino@cliente.it",
+      "role": "Cliente",
+      "status": "Attivo",
+      "last_access": "08/12/2026, 11:10",
+      "phone": "+39 333 000 0005",
+      "department": "La Pompeiana 2",
+      "notes": "Consultazione avanzamento progetto e guide.",
+      "permissions": {
+        "dashboard": {
+          "view": true,
+          "create": false,
+          "edit": false,
+          "delete": false
+        },
+        "projects": {
+          "view": true,
+          "create": false,
+          "edit": false,
+          "delete": false
+        },
+        "vps": {
+          "view": false,
+          "create": false,
+          "edit": false,
+          "delete": false
+        },
+        "services": {
+          "view": false,
+          "create": false,
+          "edit": false,
+          "delete": false
+        },
+        "knowledge": {
+          "view": true,
+          "create": false,
+          "edit": false,
+          "delete": false
+        },
+        "users": {
+          "view": false,
+          "create": false,
+          "edit": false,
+          "delete": false
+        },
+        "settings": {
+          "view": false,
+          "create": false,
+          "edit": false,
+          "delete": false
+        }
+      },
+      "sessions": []
+    },
+    {
+      "id": "usr-carlo",
+      "name": "Carlo Palmieri",
+      "email": "carlo.palmieri@cliente.it",
+      "role": "Cliente",
+      "status": "Attivo",
+      "last_access": "07/12/2026, 09:30",
+      "phone": "+39 333 000 0006",
+      "department": "Archivio Libri",
+      "notes": "Accesso in sola lettura ai propri documenti.",
+      "permissions": {
+        "dashboard": {
+          "view": true,
+          "create": false,
+          "edit": false,
+          "delete": false
+        },
+        "projects": {
+          "view": true,
+          "create": false,
+          "edit": false,
+          "delete": false
+        },
+        "vps": {
+          "view": false,
+          "create": false,
+          "edit": false,
+          "delete": false
+        },
+        "services": {
+          "view": false,
+          "create": false,
+          "edit": false,
+          "delete": false
+        },
+        "knowledge": {
+          "view": true,
+          "create": false,
+          "edit": false,
+          "delete": false
+        },
+        "users": {
+          "view": false,
+          "create": false,
+          "edit": false,
+          "delete": false
+        },
+        "settings": {
+          "view": false,
+          "create": false,
+          "edit": false,
+          "delete": false
+        }
+      },
+      "sessions": [
+        {
+          "id": "ses-601",
+          "device": "Windows • Chrome",
+          "ip": "79.24.112.50",
+          "location": "Salerno, IT",
+          "last_active": "07/12/2026, 09:30"
+        }
+      ]
+    }
+  ],
+  "invites": [
+    {
+      "id": "inv-1",
+      "email": "nuovo.collab@dnainformatica.com",
+      "role": "Collaboratore",
+      "sent_at": "09/12/2026",
+      "status": "In attesa"
+    }
+  ],
+  "access_logs": [
+    {
+      "time": "10/12/2026, 20:17",
+      "user": "Andrea Di Napoli",
+      "event": "Permessi modulari aggiornati",
+      "status": "ok"
+    },
+    {
+      "time": "10/12/2026, 20:17",
+      "user": "Andrea Di Napoli",
+      "event": "Permessi modulari aggiornati",
+      "status": "ok"
+    },
+    {
+      "time": "10/12/2026, 20:17",
+      "user": "Andrea Di Napoli",
+      "event": "Permessi modulari aggiornati",
+      "status": "ok"
+    },
+    {
+      "time": "10/12/2026, 20:14",
+      "user": "Mario Rossi",
+      "event": "Profilo aggiornato (Ruolo: Admin, Stato: Attivo)",
+      "status": "ok"
+    },
+    {
+      "time": "10/12/2026, 20:13",
+      "user": "Mario Rossi",
+      "event": "Profilo aggiornato (Ruolo: Admin, Stato: Sospeso)",
+      "status": "ok"
+    },
+    {
+      "time": "10/12/2026, 20:13",
+      "user": "Mario Rossi",
+      "event": "Profilo aggiornato (Ruolo: Admin, Stato: Attivo)",
+      "status": "ok"
+    },
+    {
+      "time": "10/12/2026, 20:13",
+      "user": "Mario Rossi",
+      "event": "Profilo aggiornato (Ruolo: Admin, Stato: Sospeso)",
+      "status": "ok"
+    },
+    {
+      "time": "10/12/2026, 20:12",
+      "user": "Andrea Di Napoli",
+      "event": "Profilo aggiornato (Ruolo: Super Admin, Stato: Attivo)",
+      "status": "ok"
+    },
+    {
+      "time": "Oggi, 18:12",
+      "user": "Andrea Di Napoli",
+      "event": "Accesso riuscito da 81.127.84.109",
+      "status": "ok"
+    },
+    {
+      "time": "Oggi, 16:05",
+      "user": "Mario Rossi",
+      "event": "Aggiornamento configurazione servizi",
+      "status": "ok"
+    },
+    {
+      "time": "Ieri, 19:20",
+      "user": "Luca Verdi",
+      "event": "Modifica documento DNA Knowledge",
+      "status": "ok"
+    },
+    {
+      "time": "08/12/2026, 11:10",
+      "user": "Bianca Marino",
+      "event": "Visualizzazione progetto La Pompeiana 2",
+      "status": "info"
+    }
+  ]
+}

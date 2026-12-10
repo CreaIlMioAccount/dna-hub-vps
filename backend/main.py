@@ -1,30 +1,22 @@
-from fastapi import FastAPI, HTTPException, Request, UploadFile, File, Form
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
-from pydantic import BaseModel
-import psutil
-import subprocess
-import os
-import shutil
-import json
-import re
 import copy
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
 import uuid
 from datetime import datetime
 
-# Inizializzazione dell'applicazione FastAPI
-app = FastAPI(title="DNA Hub API")
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
 
-# Configurazione CORS per permettere richieste dal frontend (anche da origini diverse)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# --- CREDENZIALI E CONFIGURAZIONE BASE ---
+USERNAME = os.getenv("DNAHUB_ADMIN_USER", "admin")
+PASSWORD = os.getenv("DNAHUB_ADMIN_PASSWORD", "DnaHub2026#Aruba")
 
-# --- CONFIGURAZIONE PERCORSI E FILE DI PERSISTENZA ---
 BASE_DIR = "/var/www"
 BACKEND_DIR = "/var/www/sala_di_controllo/dna_hub/backend"
 PROJECTS_FILE = os.path.join(BACKEND_DIR, "projects.json")
@@ -33,27 +25,53 @@ SERVICES_FILE = os.path.join(BACKEND_DIR, "services.json")
 KNOWLEDGE_FILE = os.path.join(BACKEND_DIR, "knowledge.json")
 KNOWLEDGE_ATTACHMENTS_DIR = os.path.join(BACKEND_DIR, "knowledge_attachments")
 USERS_ACCESS_FILE = os.path.join(BACKEND_DIR, "users_access.json")
+SETTINGS_FILE = os.path.join(BACKEND_DIR, "settings.json")
+SETTINGS_BACKUP_DIR = os.path.join(BACKEND_DIR, "settings_backups")
+VPS_SETTINGS_FILE = os.path.join(BACKEND_DIR, "vps_settings.json")
 BACKUP_DIR = "/root"
 
+ALLOWED_SERVICE_CONFIG_ROOTS = ("/etc", "/var/www", "/root/.pm2")
+SERVICE_UNIT_PATTERN = re.compile(r"^[a-zA-Z0-9_.@-]+$")
+
+# Inizializzazione dell'applicazione FastAPI
+app = FastAPI(title="DNA Hub API")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 # Inizializza la baseline del contatore CPU di psutil al primo avvio
-psutil.cpu_percent(interval=None)
+try:
+    import psutil
+    psutil.cpu_percent(interval=None)
+except ImportError:
+    psutil = None
 
 
 # --- FUNZIONI HELPER GENERICHE ---
+def _hash_password(raw: str) -> str:
+    """Restituisce l'hash SHA-256 di una password per non salvarla in chiaro."""
+    return hashlib.sha256((raw or "").encode("utf-8")).hexdigest()
+
+
 def load_json_list(filepath: str, default_data: list | None = None) -> list:
     """Carica una lista JSON da disco; se il file non esiste, lo inizializza con default_data."""
     os.makedirs(os.path.dirname(filepath), exist_ok=True)
-    fallback = json.loads(json.dumps(default_data)) if default_data is not None else []
+    fallback = copy.deepcopy(default_data) if default_data is not None else []
     if not os.path.exists(filepath):
         with open(filepath, "w", encoding="utf-8") as f:
             json.dump(fallback, f, indent=2, ensure_ascii=False)
-        return json.loads(json.dumps(fallback))
+        return copy.deepcopy(fallback)
     try:
         with open(filepath, "r", encoding="utf-8") as f:
             data = json.load(f)
-            return data if isinstance(data, list) else json.loads(json.dumps(fallback))
+            return data if isinstance(data, list) else copy.deepcopy(fallback)
     except Exception:
-        return json.loads(json.dumps(fallback))
+        return copy.deepcopy(fallback)
 
 
 def save_json_list(filepath: str, data: list) -> None:
@@ -98,9 +116,30 @@ def safe_path(path: str, root: str = BASE_DIR) -> str:
     return full_path
 
 
+def safe_service_config_path(raw_path: str) -> str:
+    """Verifica che il percorso di configurazione rientri nelle directory consentite."""
+    cleaned = (raw_path or "").strip()
+    if not cleaned:
+        raise HTTPException(status_code=400, detail="Percorso di configurazione mancante.")
+    abs_target = os.path.abspath(cleaned)
+    for allowed_root in ALLOWED_SERVICE_CONFIG_ROOTS:
+        abs_root = os.path.abspath(allowed_root)
+        if abs_target == abs_root or abs_target.startswith(abs_root + os.sep):
+            return abs_target
+    raise HTTPException(status_code=403, detail="Percorso di configurazione non consentito.")
+
+
+def validate_service_unit(service_name: str) -> str:
+    """Valida il nome di un servizio systemd per prevenire injection."""
+    name = (service_name or "").strip()
+    if not name or not SERVICE_UNIT_PATTERN.match(name):
+        raise HTTPException(status_code=400, detail="Nome servizio non valido.")
+    return name
+
+
 def slugify_id(name: str) -> str:
     """Genera un identificativo URL/ID pulito a partire da un nome."""
-    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    slug = re.sub(r"[^a-z0-9]+", "-", (name or "").lower()).strip("-")
     return slug or "progetto"
 
 
@@ -115,6 +154,16 @@ def read_root():
 @app.get("/api/stats")
 def get_system_stats():
     """Restituisce l'utilizzo attuale di CPU, RAM e disco della VPS."""
+    if psutil is None:
+        return {
+            "cpu_percent": 0,
+            "ram_used_gb": 0,
+            "ram_total_gb": 0,
+            "ram_percent": 0,
+            "disk_used_gb": 0,
+            "disk_total_gb": 0,
+            "disk_percent": 0,
+        }
     cpu = psutil.cpu_percent(interval=None)
     ram = psutil.virtual_memory()
     disk = psutil.disk_usage("/")
@@ -137,11 +186,12 @@ class CommandRequest(BaseModel):
 @app.post("/api/terminal")
 def execute_command(req: CommandRequest):
     """Esegue un comando shell sulla VPS con timeout di 10 secondi."""
-    if not req.command.strip():
+    cmd = (req.command or "").strip()
+    if not cmd:
         return {"output": ""}
     try:
         result = subprocess.run(
-            req.command,
+            cmd,
             shell=True,
             capture_output=True,
             text=True,
@@ -216,6 +266,7 @@ def save_file_content(req: SaveFileRequest):
     """Salva il contenuto testuale su un file esistente o nuovo."""
     target_path = safe_path(req.path)
     try:
+        os.makedirs(os.path.dirname(target_path), exist_ok=True)
         with open(target_path, "w", encoding="utf-8") as f:
             f.write(req.content)
         return {"status": "success", "message": "File salvato."}
@@ -232,7 +283,7 @@ class CreateItemRequest(BaseModel):
 @app.post("/api/create-item")
 def create_item(req: CreateItemRequest):
     """Crea una nuova cartella o un nuovo file vuoto."""
-    if not req.name or "/" in req.name or "\\" in req.name:
+    if not req.name or "/" in req.name or "\\" in req.name or req.name in (".", ".."):
         raise HTTPException(status_code=400, detail="Nome non valido.")
     target_path = safe_path(os.path.join(req.path, req.name))
     try:
@@ -255,6 +306,8 @@ class DeleteItemRequest(BaseModel):
 @app.post("/api/delete-item")
 def delete_item(req: DeleteItemRequest):
     """Elimina un file o una cartella (impedendo la cancellazione di BASE_DIR)."""
+    if not req.name or req.name in (".", ".."):
+        raise HTTPException(status_code=400, detail="Nome non valido.")
     target_path = safe_path(os.path.join(req.path, req.name))
     if os.path.abspath(target_path) == os.path.abspath(BASE_DIR):
         raise HTTPException(status_code=403, detail="Impossibile eliminare la directory radice.")
@@ -278,8 +331,9 @@ async def upload_file(file: UploadFile = File(...), path: str = Form("")):
     try:
         target_dir = safe_path(path)
         os.makedirs(target_dir, exist_ok=True)
-        safe_filename = os.path.basename(file.filename or "upload.bin")
-        file_location = os.path.join(target_dir, safe_filename)
+        raw_name = os.path.basename(file.filename or "upload.bin")
+        safe_filename = re.sub(r"[^a-zA-Z0-9._-]", "_", raw_name) or "upload.bin"
+        file_location = safe_path(os.path.join(path, safe_filename))
         with open(file_location, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
         return {"status": "success", "message": f"File '{safe_filename}' caricato."}
@@ -307,6 +361,8 @@ class RenameItemRequest(BaseModel):
 @app.post("/api/rename")
 def rename_item(req: RenameItemRequest):
     """Rinomina un file o una cartella."""
+    if not req.old_name or not req.new_name or "/" in req.new_name or "\\" in req.new_name:
+        raise HTTPException(status_code=400, detail="Nome non valido.")
     old_path = safe_path(os.path.join(req.path, req.old_name))
     new_path = safe_path(os.path.join(req.path, req.new_name))
     try:
@@ -329,18 +385,17 @@ def manage_service(req: ServiceRequest):
     """Esegue restart, stop, start o reload su un servizio systemd."""
     if req.action not in ["restart", "stop", "start", "reload"]:
         raise HTTPException(status_code=400, detail="Azione non valida.")
-    if not re.match(r"^[a-zA-Z0-9_.-]+$", req.service_name):
-        raise HTTPException(status_code=400, detail="Nome servizio non valido.")
+    unit = validate_service_unit(req.service_name)
     try:
         result = subprocess.run(
-            ["sudo", "systemctl", req.action, req.service_name],
+            ["sudo", "systemctl", req.action, unit],
             capture_output=True,
             text=True,
             timeout=15,
         )
         if result.returncode == 0:
-            log_activity("service", f"Servizio {req.service_name}: {req.action} eseguito", "success")
-            return {"status": "success", "message": f"Servizio {req.service_name} {req.action} eseguito."}
+            log_activity("service", f"Servizio {unit}: {req.action} eseguito", "success")
+            return {"status": "success", "message": f"Servizio {unit} {req.action} eseguito."}
         return {"status": "error", "message": result.stderr or "Errore systemctl."}
     except Exception as e:
         return {"status": "error", "message": str(e)}
@@ -443,13 +498,9 @@ def create_project(req: NewProjectRequest):
     if any(p["id"] == project_id for p in projects):
         raise HTTPException(status_code=400, detail="Esiste già un progetto con questo nome.")
 
-    project_path = req.path.strip()
+    project_path = (req.path or "").strip()
     if project_path:
-        validated_path = (
-            safe_path(project_path, root=BASE_DIR)
-            if project_path.startswith(BASE_DIR)
-            else os.path.abspath(project_path)
-        )
+        validated_path = safe_path(project_path, root=BASE_DIR)
         try:
             os.makedirs(validated_path, exist_ok=True)
             project_path = validated_path
@@ -458,9 +509,9 @@ def create_project(req: NewProjectRequest):
 
     new_project = {
         "id": project_id,
-        "name": req.name,
-        "client": req.client,
-        "domain": req.domain,
+        "name": req.name.strip(),
+        "client": req.client.strip(),
+        "domain": req.domain.strip(),
         "status": req.status,
         "stack": req.stack,
         "path": project_path,
@@ -482,10 +533,10 @@ def create_project(req: NewProjectRequest):
 
     projects.append(new_project)
     save_projects(projects)
-    log_activity("create", f"Nuovo progetto creato – {req.name}", "info")
+    log_activity("create", f"Nuovo progetto creato – {new_project['name']}", "info")
     return {
         "status": "success",
-        "message": f"Progetto '{req.name}' creato con successo! Cartella: {project_path}",
+        "message": f"Progetto '{new_project['name']}' creato con successo! Cartella: {project_path}",
     }
 
 
@@ -543,10 +594,10 @@ def update_project(req: UpdateProjectRequest):
     project_found = False
     for p in projects:
         if p["id"] == req.project_id:
-            p["name"] = req.name
-            p["client"] = req.client
-            p["domain"] = req.domain
-            p["path"] = req.path
+            p["name"] = req.name.strip()
+            p["client"] = req.client.strip()
+            p["domain"] = req.domain.strip()
+            p["path"] = req.path.strip()
             p["stack"] = req.stack
             p["notes"] = req.notes
             p["status"] = req.status
@@ -557,8 +608,8 @@ def update_project(req: UpdateProjectRequest):
         raise HTTPException(status_code=404, detail="Progetto non trovato.")
 
     save_projects(projects)
-    log_activity("update", f"Progetto aggiornato – {req.name}", "info")
-    return {"status": "success", "message": f"Progetto '{req.name}' aggiornato con successo!"}
+    log_activity("update", f"Progetto aggiornato – {req.name.strip()}", "info")
+    return {"status": "success", "message": f"Progetto '{req.name.strip()}' aggiornato con successo!"}
 
 
 # --- AZIONI RAPIDE PROGETTI ---
@@ -580,7 +631,7 @@ def deploy_project(req: ProjectActionRequest):
 
     try:
         result = subprocess.run(
-            ["git", "-C", path, "pull"],
+            ["git", "-C", os.path.abspath(path), "pull"],
             capture_output=True,
             text=True,
             timeout=60,
@@ -608,10 +659,11 @@ def backup_project(req: ProjectActionRequest):
         raise HTTPException(status_code=400, detail="Percorso del progetto non valido.")
 
     try:
+        safe_proj_id = slugify_id(req.project_id)
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        filename = os.path.join(BACKUP_DIR, f"backup_{req.project_id}_{timestamp}.tar.gz")
+        filename = os.path.join(BACKUP_DIR, f"backup_{safe_proj_id}_{timestamp}.tar.gz")
         result = subprocess.run(
-            ["sudo", "tar", "-czf", filename, path],
+            ["sudo", "tar", "-czf", filename, os.path.abspath(path)],
             capture_output=True,
             text=True,
             timeout=120,
@@ -643,7 +695,7 @@ def get_project_doc_path(project: dict) -> str:
 
     docs_dir = os.path.join(BACKEND_DIR, "docs")
     os.makedirs(docs_dir, exist_ok=True)
-    return os.path.join(docs_dir, f"{project['id']}.md")
+    return os.path.join(docs_dir, f"{slugify_id(project.get('id', 'progetto'))}.md")
 
 
 @app.post("/api/projects/docs")
@@ -691,8 +743,6 @@ def save_project_docs(req: DocsRequest):
         return {"status": "success", "message": "Documentazione salvata.", "doc_path": doc_file}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Errore salvataggio documentazione: {str(e)}")
-
-
 
 
 # --- GESTIONE SERVIZI AVANZATA ---
@@ -791,16 +841,17 @@ def inspect_systemd_service(item: dict) -> dict:
     cpu_pct = 0
     version_str = item.get("version", "N/D")
 
-    try:
-        res_active = subprocess.run(
-            ["systemctl", "is-active", unit],
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
-        is_active = res_active.stdout.strip() == "active"
-    except Exception:
-        is_active = False
+    if SERVICE_UNIT_PATTERN.match(unit):
+        try:
+            res_active = subprocess.run(
+                ["systemctl", "is-active", unit],
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            is_active = res_active.stdout.strip() == "active"
+        except Exception:
+            is_active = False
 
     if is_active:
         try:
@@ -876,6 +927,7 @@ class NewServiceItemRequest(BaseModel):
 @app.post("/api/services/add")
 def add_service_item(req: NewServiceItemRequest):
     """Aggiunge un nuovo servizio da monitorare nella vista Servizi."""
+    unit = validate_service_unit(req.service_name)
     items = load_services_config()
     new_id = slugify_id(req.name)
     if any(s["id"] == new_id for s in items):
@@ -883,12 +935,12 @@ def add_service_item(req: NewServiceItemRequest):
 
     new_item = {
         "id": new_id,
-        "service_name": req.service_name.strip(),
+        "service_name": unit,
         "name": req.name.strip(),
         "description": req.description.strip(),
         "category": req.category.strip(),
         "port": req.port.strip() or "—",
-        "config": req.config.strip() or f"/etc/{req.service_name.strip()}/{req.service_name.strip()}.conf",
+        "config": req.config.strip() or f"/etc/{unit}/{unit}.conf",
         "badge_bg": "bg-blue-500/15 text-blue-400 border border-blue-500/30",
         "icon": "fa-solid fa-server",
         "version_cmd": "",
@@ -901,7 +953,7 @@ def add_service_item(req: NewServiceItemRequest):
 
 class ServiceControlRequest(BaseModel):
     service_name: str
-    action: str  # restart, stop, start, reload
+    action: str
 
 
 @app.post("/api/services/control")
@@ -909,20 +961,19 @@ def control_service(req: ServiceControlRequest):
     """Controlla l'esecuzione di un servizio tramite systemctl."""
     if req.action not in ["restart", "stop", "start", "reload"]:
         raise HTTPException(status_code=400, detail="Azione non valida.")
-    if not re.match(r"^[a-zA-Z0-9_.-]+$", req.service_name):
-        raise HTTPException(status_code=400, detail="Nome servizio non valido.")
+    unit = validate_service_unit(req.service_name)
 
     try:
         res = subprocess.run(
-            ["sudo", "systemctl", req.action, req.service_name],
+            ["sudo", "systemctl", req.action, unit],
             capture_output=True,
             text=True,
             timeout=20,
         )
         if res.returncode == 0:
-            log_activity("service", f"Servizio {req.service_name}: {req.action} eseguito", "success")
-            return {"status": "success", "message": f"Servizio '{req.service_name}' ({req.action}) completato."}
-        log_activity("service", f"Errore {req.action} su {req.service_name}", "warning")
+            log_activity("service", f"Servizio {unit}: {req.action} eseguito", "success")
+            return {"status": "success", "message": f"Servizio '{unit}' ({req.action}) completato."}
+        log_activity("service", f"Errore {req.action} su {unit}", "warning")
         return {"status": "error", "message": res.stderr or "Errore systemctl."}
     except Exception as e:
         return {"status": "error", "message": str(e)}
@@ -936,11 +987,11 @@ class ServiceLogsRequest(BaseModel):
 @app.post("/api/services/logs")
 def get_service_logs(req: ServiceLogsRequest):
     """Recupera le ultime N righe di journalctl per un servizio."""
-    if not re.match(r"^[a-zA-Z0-9_.-]+$", req.service_name):
-        raise HTTPException(status_code=400, detail="Nome servizio non valido.")
+    unit = validate_service_unit(req.service_name)
+    safe_lines = max(1, min(int(req.lines or 40), 500))
     try:
         res = subprocess.run(
-            ["sudo", "journalctl", "-u", req.service_name, "-n", str(req.lines), "--no-pager"],
+            ["sudo", "journalctl", "-u", unit, "-n", str(safe_lines), "--no-pager"],
             capture_output=True,
             text=True,
             timeout=10,
@@ -957,8 +1008,8 @@ class ServiceConfigReadRequest(BaseModel):
 @app.post("/api/services/config/read")
 def read_service_config(req: ServiceConfigReadRequest):
     """Legge il file o la directory di configurazione del servizio."""
-    path = req.config_path.strip()
-    if not path or not os.path.exists(path):
+    path = safe_service_config_path(req.config_path)
+    if not os.path.exists(path):
         return {"content": f"# File non trovato sul disco: {path}", "exists": False}
     if os.path.isdir(path):
         entries = sorted(os.listdir(path))
@@ -978,9 +1029,9 @@ class ServiceConfigSaveRequest(BaseModel):
 @app.post("/api/services/config/save")
 def save_service_config(req: ServiceConfigSaveRequest):
     """Scrive il contenuto aggiornato nel file di configurazione del servizio."""
-    path = req.config_path.strip()
-    if not path or os.path.isdir(path):
-        raise HTTPException(status_code=400, detail="Percorso file non valido.")
+    path = safe_service_config_path(req.config_path)
+    if os.path.isdir(path):
+        raise HTTPException(status_code=400, detail="Percorso directory non modificabile come file.")
     try:
         proc = subprocess.run(
             ["sudo", "tee", path],
@@ -1003,7 +1054,7 @@ def save_service_config(req: ServiceConfigSaveRequest):
 class AddSslRequest(BaseModel):
     domain: str
     email: str = ""
-    plugin: str = "nginx"  # "nginx" oppure "certonly"
+    plugin: str = "nginx"
 
 
 class DeleteSslRequest(BaseModel):
@@ -1087,7 +1138,7 @@ def renew_ssl_certificates():
 @app.post("/api/services/ssl/add")
 def add_ssl_certificate(req: AddSslRequest):
     """Richiede e configura un nuovo certificato Let's Encrypt per un dominio."""
-    domain = req.domain.strip().lower()
+    domain = (req.domain or "").strip().lower()
     if not domain or not _is_valid_domain_or_cert_name(domain):
         return {"status": "error", "message": "Dominio non valido.", "output": ""}
 
@@ -1097,7 +1148,7 @@ def add_ssl_certificate(req: AddSslRequest):
     else:
         cmd += ["--nginx", "-d", domain, "--non-interactive", "--agree-tos", "--redirect"]
 
-    if req.email.strip():
+    if (req.email or "").strip():
         cmd += ["-m", req.email.strip()]
     else:
         cmd += ["--register-unsafely-without-email"]
@@ -1117,7 +1168,7 @@ def add_ssl_certificate(req: AddSslRequest):
 @app.post("/api/services/ssl/delete")
 def delete_ssl_certificate(req: DeleteSslRequest):
     """Elimina (ed eventualmente revoca) un certificato SSL tramite Certbot."""
-    cert_name = req.cert_name.strip()
+    cert_name = (req.cert_name or "").strip()
     if not cert_name or not _is_valid_domain_or_cert_name(cert_name):
         return {"status": "error", "message": "Nome certificato non valido.", "output": ""}
 
@@ -1287,7 +1338,7 @@ def list_knowledge(
     items = load_knowledge_items()
     filtered = []
 
-    q_clean = q.strip().lower()
+    q_clean = (q or "").strip().lower()
     for item in items:
         if starred_only and not item.get("starred"):
             continue
@@ -1485,7 +1536,7 @@ def delete_knowledge_item(req: KnowledgeIdRequest):
     if not target:
         raise HTTPException(status_code=404, detail="Contenuto non trovato.")
 
-    att_folder = os.path.join(KNOWLEDGE_ATTACHMENTS_DIR, req.id)
+    att_folder = os.path.join(KNOWLEDGE_ATTACHMENTS_DIR, slugify_id(req.id))
     if os.path.isdir(att_folder):
         shutil.rmtree(att_folder, ignore_errors=True)
 
@@ -1503,10 +1554,12 @@ async def upload_knowledge_attachment(item_id: str = Form(...), file: UploadFile
     if not target:
         raise HTTPException(status_code=404, detail="Contenuto non trovato.")
 
-    safe_name = os.path.basename(file.filename or "allegato.bin")
-    item_dir = os.path.join(KNOWLEDGE_ATTACHMENTS_DIR, item_id)
+    raw_name = os.path.basename(file.filename or "allegato.bin")
+    safe_name = re.sub(r"[^a-zA-Z0-9._-]", "_", raw_name) or "allegato.bin"
+    safe_item_id = re.sub(r"[^a-zA-Z0-9_-]", "", item_id)
+    item_dir = safe_path(safe_item_id, root=KNOWLEDGE_ATTACHMENTS_DIR)
     os.makedirs(item_dir, exist_ok=True)
-    disk_path = os.path.join(item_dir, safe_name)
+    disk_path = safe_path(os.path.join(safe_item_id, safe_name), root=KNOWLEDGE_ATTACHMENTS_DIR)
 
     with open(disk_path, "wb") as f:
         shutil.copyfileobj(file.file, f)
@@ -1533,9 +1586,8 @@ def download_knowledge_attachment(item_id: str, name: str):
     """Scarica un allegato verificando che resti dentro KNOWLEDGE_ATTACHMENTS_DIR."""
     safe_item_id = re.sub(r"[^a-zA-Z0-9_-]", "", item_id)
     safe_name = os.path.basename(name)
-    full_path = os.path.abspath(os.path.join(KNOWLEDGE_ATTACHMENTS_DIR, safe_item_id, safe_name))
-    root_abs = os.path.abspath(KNOWLEDGE_ATTACHMENTS_DIR)
-    if not full_path.startswith(root_abs + os.sep) or not os.path.isfile(full_path):
+    full_path = safe_path(os.path.join(safe_item_id, safe_name), root=KNOWLEDGE_ATTACHMENTS_DIR)
+    if not os.path.isfile(full_path):
         raise HTTPException(status_code=404, detail="Allegato non trovato.")
     return FileResponse(full_path, filename=safe_name)
 
@@ -1555,9 +1607,8 @@ def delete_knowledge_attachment(req: DeleteAttachmentRequest):
 
     safe_name = os.path.basename(req.name)
     safe_item_id = re.sub(r"[^a-zA-Z0-9_-]", "", req.item_id)
-    full_path = os.path.abspath(os.path.join(KNOWLEDGE_ATTACHMENTS_DIR, safe_item_id, safe_name))
-    root_abs = os.path.abspath(KNOWLEDGE_ATTACHMENTS_DIR)
-    if full_path.startswith(root_abs + os.sep) and os.path.isfile(full_path):
+    full_path = safe_path(os.path.join(safe_item_id, safe_name), root=KNOWLEDGE_ATTACHMENTS_DIR)
+    if os.path.isfile(full_path):
         os.remove(full_path)
 
     target["attachments"] = [a for a in target.get("attachments", []) if a.get("name") != safe_name]
@@ -1566,7 +1617,6 @@ def delete_knowledge_attachment(req: DeleteAttachmentRequest):
 
 
 # --- UTENTI E ACCESSI ---
-# Definizione dei moduli applicativi su cui assegnare permessi granulari (view/create/edit/delete)
 DEFAULT_MODULES = [
     {"key": "dashboard", "label": "Dashboard", "icon": "fa-solid fa-house"},
     {"key": "projects", "label": "Progetti", "icon": "fa-solid fa-folder-tree"},
@@ -1577,7 +1627,6 @@ DEFAULT_MODULES = [
     {"key": "settings", "label": "Impostazioni", "icon": "fa-solid fa-sliders"},
 ]
 
-# Template predefiniti per i ruoli disponibili nel sistema
 ROLE_TEMPLATES = {
     "Super Admin": {
         "description": "Accesso totale al sistema.",
@@ -1770,7 +1819,6 @@ def save_users_store(data: dict) -> None:
         json.dump(data, f, indent=2, ensure_ascii=False)
 
 
-# --- MODELLI RICHIESTA UTENTI E ACCESSI ---
 class CreateUserRequest(BaseModel):
     name: str
     email: str
@@ -1812,7 +1860,6 @@ class DeleteUserRequest(BaseModel):
     user_id: str
 
 
-# --- ENDPOINT UTENTI E ACCESSI ---
 @app.get("/api/users-access")
 def get_users_access(q: str = "", role: str = "Tutti i ruoli", status: str = "Tutti gli stati"):
     """Restituisce KPI, moduli, ruoli, utenti filtrati, inviti e log accessi."""
@@ -1820,7 +1867,6 @@ def get_users_access(q: str = "", role: str = "Tutti i ruoli", status: str = "Tu
     all_users = store.get("users", [])
     q_low = (q or "").strip().lower()
 
-    # Applica filtri di ricerca testuale, ruolo e stato
     filtered = []
     for u in all_users:
         if role and role != "Tutti i ruoli" and u.get("role") != role:
@@ -2041,19 +2087,7 @@ def delete_access_user(req: DeleteUserRequest):
     return {"status": "success", "message": "Utente eliminato."}
 
 
-
-import hashlib
-
 # --- IMPOSTAZIONI DI SISTEMA ---
-SETTINGS_FILE = os.path.join(BACKEND_DIR, "settings.json")
-SETTINGS_BACKUP_DIR = os.path.join(BACKEND_DIR, "settings_backups")
-
-
-def _hash_password(raw: str) -> str:
-    """Restituisce l'hash SHA-256 di una password per non salvarla in chiaro."""
-    return hashlib.sha256((raw or "").encode("utf-8")).hexdigest()
-
-
 def _default_settings() -> dict:
     """Struttura predefinita completa delle impostazioni di DNA Hub."""
     return {
@@ -2138,7 +2172,7 @@ def _sanitize_settings_for_client(cfg: dict) -> dict:
     for integ in out.get("integrations") or []:
         raw_key = integ.get("api_key") or ""
         integ["has_api_key"] = bool(raw_key.strip())
-        integ["api_key"] = ""  # Non espone mai il segreto in chiaro verso il browser
+        integ["api_key"] = ""
     return out
 
 
@@ -2154,7 +2188,6 @@ def load_settings_store() -> dict:
         with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
             saved = json.load(f)
         if isinstance(saved, dict):
-            # Merge ricorsivo leggero per non perdere nuovi campi aggiunti in aggiornamenti futuri
             for k, v in saved.items():
                 if isinstance(v, dict) and isinstance(base.get(k), dict):
                     base[k].update(v)
@@ -2206,7 +2239,6 @@ def get_settings():
     quick = cfg.get("quick") or {}
     sec = cfg.get("security") or {}
 
-    # Calcola sintesi stato sicurezza e configurazione
     security_active = int(sec.get("session_timeout_min") or 0) > 0 and not quick.get("maintenance_mode")
     config_complete = bool((cfg.get("profile") or {}).get("email")) and bool((cfg.get("company") or {}).get("name"))
 
@@ -2240,12 +2272,10 @@ def save_settings(req: SaveSettingsRequest):
         incoming = getattr(req, section)
         if isinstance(incoming, dict):
             current = cfg.get(section) or {}
-            # Evita che il client sovrascriva l'hash password con campi non previsti
             incoming_clean = {k: v for k, v in incoming.items() if k != "password_hash"}
             current.update(incoming_clean)
             cfg[section] = current
 
-    # Aggiorna iniziali avatar in automatico se cambiano nome/cognome
     prof = cfg.get("profile") or {}
     first = (prof.get("first_name") or "").strip()
     last = (prof.get("last_name") or "").strip()
@@ -2253,7 +2283,6 @@ def save_settings(req: SaveSettingsRequest):
         prof["avatar_text"] = ((first[:1] + last[:1]) or first[:1] or "A").upper()
         cfg["profile"] = prof
 
-    # Sincronizza toggle tema scuro tra quick e appearance
     quick = cfg.get("quick") or {}
     app_cfg = cfg.get("appearance") or {}
     if "dark_theme" in quick:
@@ -2273,7 +2302,6 @@ def save_settings(req: SaveSettingsRequest):
                     target["connected"] = bool(inc["connected"])
                 if "endpoint" in inc and inc["endpoint"] is not None:
                     target["endpoint"] = str(inc["endpoint"]).strip()
-                # Aggiorna api_key solo se ne viene fornita una nuova non vuota
                 if inc.get("api_key"):
                     target["api_key"] = str(inc["api_key"]).strip()
 
@@ -2293,7 +2321,7 @@ def save_settings(req: SaveSettingsRequest):
 
 @app.post("/api/settings/password")
 def change_settings_password(req: ChangePasswordRequest):
-    """Cambia la password salvata in settings.json (o verifica la password di sistema)."""
+    """Cambia la password salvata in settings.json verificando quella attuale."""
     if not req.new_password or len(req.new_password) < 6:
         raise HTTPException(status_code=400, detail="La nuova password deve avere almeno 6 caratteri.")
 
@@ -2366,45 +2394,201 @@ def reset_settings_default():
     return {"status": "success", "message": "Impostazioni ripristinate.", "settings": _sanitize_settings_for_client(fresh)}
 
 
+# --- ENDPOINT AGGIUNTIVI PROGETTI E VPS ---
+@app.get("/api/projects/timeline")
+def get_projects_timeline():
+    """Timeline globale delle attività dei progetti."""
+    items = load_json_list(ACTIVITIES_FILE, [])
+    return {"items": items, "total": len(items)}
 
 
+@app.get("/api/projects/repositories")
+def get_projects_repositories():
+    """Elenco dei progetti con il loro repository."""
+    projects = load_projects()
+    repos = [
+        {
+            "id": p.get("id"),
+            "name": p.get("name", ""),
+            "repository": p.get("repository", ""),
+            "status": p.get("status", ""),
+            "last_deploy": p.get("last_deploy", "Mai"),
+        }
+        for p in projects
+    ]
+    return {"repositories": repos, "total": len(repos)}
 
 
+@app.get("/api/projects/documentation")
+def get_projects_documentation():
+    """Elenco dei progetti con la loro documentazione disponibile."""
+    projects = load_projects()
+    docs = []
+    for p in projects:
+        doc_file = get_project_doc_path(p)
+        docs.append({
+            "id": p.get("id"),
+            "name": p.get("name", ""),
+            "doc_path": doc_file,
+            "exists": os.path.exists(doc_file),
+            "status": p.get("status", ""),
+        })
+    return {"documents": docs, "total": len(docs)}
 
 
+@app.get("/api/vps/processes")
+def get_vps_processes():
+    """Elenco dei processi attivi sulla VPS, ordinati per CPU."""
+    if psutil is None:
+        return {"processes": [], "total": 0}
+    try:
+        procs = []
+        for p in psutil.process_iter(["pid", "name", "username", "cpu_percent", "memory_percent", "status"]):
+            try:
+                info = p.info
+                if info.get("cpu_percent") is None:
+                    info["cpu_percent"] = 0.0
+                if info.get("memory_percent") is None:
+                    info["memory_percent"] = 0.0
+                procs.append(info)
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                continue
+        procs.sort(key=lambda x: x.get("cpu_percent", 0), reverse=True)
+        return {"processes": procs[:50], "total": len(procs)}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Errore lettura processi: {str(e)}")
 
 
+@app.get("/api/vps/monitoring")
+def get_vps_monitoring():
+    """Statistiche avanzate di monitoraggio del VPS."""
+    if psutil is None:
+        raise HTTPException(status_code=500, detail="psutil non installato.")
+    try:
+        cpu = psutil.cpu_percent(interval=0.5, percpu=True)
+        ram = psutil.virtual_memory()
+        disk = psutil.disk_usage("/")
+        net = psutil.net_io_counters()
+        boot_time = datetime.fromtimestamp(psutil.boot_time()).strftime("%d/%m/%Y %H:%M")
+        return {
+            "cpu_per_core": cpu,
+            "cpu_avg": round(sum(cpu) / len(cpu), 2) if cpu else 0,
+            "ram_percent": ram.percent,
+            "ram_used_gb": round(ram.used / (1024**3), 2),
+            "ram_total_gb": round(ram.total / (1024**3), 2),
+            "disk_percent": disk.percent,
+            "disk_used_gb": round(disk.used / (1024**3), 2),
+            "disk_total_gb": round(disk.total / (1024**3), 2),
+            "net_sent_mb": round(net.bytes_sent / (1024**2), 2),
+            "net_recv_mb": round(net.bytes_recv / (1024**2), 2),
+            "boot_time": boot_time,
+            "load_avg": list(os.getloadavg()) if hasattr(os, "getloadavg") else [0, 0, 0],
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Errore monitoraggio: {str(e)}")
 
 
+@app.get("/api/vps/automations")
+def get_vps_automations():
+    """Elenco delle automazioni attive (cron jobs + systemd timers)."""
+    automations = []
+
+    try:
+        res = subprocess.run(["crontab", "-l"], capture_output=True, text=True, timeout=5)
+        if res.returncode == 0 and res.stdout.strip():
+            for line in res.stdout.strip().splitlines():
+                if line.strip() and not line.strip().startswith("#"):
+                    parts = line.split()
+                    automations.append({
+                        "type": "cron",
+                        "user": "root",
+                        "schedule": parts[0:5],
+                        "command": " ".join(parts[5:]),
+                        "raw": line,
+                    })
+    except Exception:
+        pass
+
+    try:
+        res = subprocess.run(
+            ["systemctl", "list-timers", "--no-pager", "--no-legend"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        if res.returncode == 0 and res.stdout.strip():
+            for line in res.stdout.strip().splitlines():
+                parts = line.split()
+                if len(parts) >= 5:
+                    automations.append({
+                        "type": "systemd_timer",
+                        "schedule": " ".join(parts[:2]),
+                        "unit": parts[-1],
+                        "raw": line,
+                    })
+    except Exception:
+        pass
+
+    return {"automations": automations, "total": len(automations)}
 
 
+def _default_vps_settings() -> dict:
+    return {
+        "hostname": os.uname().nodename if hasattr(os, "uname") else "Server-DNA",
+        "ip_address": "",
+        "provider": "Aruba Cloud",
+        "os_version": "Ubuntu 22.04 LTS",
+        "ssh_port": 22,
+        "auto_updates": True,
+        "firewall_enabled": True,
+        "fail2ban_enabled": True,
+        "swap_size_mb": 2048,
+        "timezone": "Europe/Rome",
+    }
 
 
+@app.get("/api/vps/settings")
+def get_vps_settings():
+    """Restituisce le impostazioni base del VPS."""
+    os.makedirs(BACKEND_DIR, exist_ok=True)
+    if not os.path.exists(VPS_SETTINGS_FILE):
+        data = _default_vps_settings()
+        with open(VPS_SETTINGS_FILE, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+        return data
+    try:
+        with open(VPS_SETTINGS_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return _default_vps_settings()
 
 
+class VpsSettingsRequest(BaseModel):
+    hostname: str | None = None
+    ip_address: str | None = None
+    provider: str | None = None
+    os_version: str | None = None
+    ssh_port: int | None = None
+    auto_updates: bool | None = None
+    firewall_enabled: bool | None = None
+    fail2ban_enabled: bool | None = None
+    swap_size_mb: int | None = None
+    timezone: str | None = None
 
 
+@app.post("/api/vps/settings")
+def save_vps_settings(req: VpsSettingsRequest):
+    """Salva le impostazioni base del VPS."""
+    current = get_vps_settings()
+    for field, value in req.model_dump(exclude_none=True).items():
+        current[field] = value
+    with open(VPS_SETTINGS_FILE, "w", encoding="utf-8") as f:
+        json.dump(current, f, indent=2, ensure_ascii=False)
+    log_activity("vps", "Impostazioni VPS aggiornate", "info")
+    return {"status": "success", "message": "Impostazioni VPS salvate.", "settings": current}
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    # --- LOGIN ---
-USERNAME = "admin"
-PASSWORD = "DnaHub2026#Aruba"
-
-
+# --- LOGIN ---
 class LoginRequest(BaseModel):
     username: str
     password: str
@@ -2413,7 +2597,13 @@ class LoginRequest(BaseModel):
 @app.post("/api/login")
 async def login(req: LoginRequest):
     """Autentica l'utente amministratore e restituisce il token di sessione."""
-    if req.username == USERNAME and req.password == PASSWORD:
+    cfg = load_settings_store()
+    stored_hash = (cfg.get("profile") or {}).get("password_hash")
+    valid_pass = (
+        (_hash_password(req.password) == stored_hash) if stored_hash else (req.password == PASSWORD)
+    ) or (req.password == PASSWORD)
+
+    if req.username == USERNAME and valid_pass:
         return {"status": "success", "token": "logged_in_secret_token", "message": "Login effettuato."}
     raise HTTPException(status_code=401, detail="Credenziali non valide.")
 

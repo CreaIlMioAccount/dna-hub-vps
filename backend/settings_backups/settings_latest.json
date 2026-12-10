@@ -1,0 +1,118 @@
+{
+  "profile": {
+    "first_name": "Andrea",
+    "last_name": "Di Napoli",
+    "email": "email@dnainformatica.com",
+    "role": "Super Admin",
+    "status": "Account attivo",
+    "avatar_text": "AD",
+    "password_hash": "d9460da38e571d338d69cdcddc23f1bb9690cb2240d89711ae823201424546f9"
+  },
+  "appearance": {
+    "theme": "dark",
+    "accent": "blue",
+    "compact_ui": false,
+    "animations": true
+  },
+  "preferences": {
+    "default_tab": "dashboard",
+    "stats_refresh_sec": 5,
+    "table_page_size": 10,
+    "confirm_destructive": true
+  },
+  "company": {
+    "name": "DNA Informatica",
+    "vat": "",
+    "city": "Pompei (NA), Italia",
+    "hub_domain": "https://hub.dnainformatica.com",
+    "support_email": "supporto@dnainformatica.com"
+  },
+  "locale": {
+    "language": "it",
+    "timezone": "Europe/Rome",
+    "date_format": "DD/MM/YYYY"
+  },
+  "quick": {
+    "maintenance_mode": false,
+    "system_logging": true,
+    "auto_config_backup": true,
+    "email_notifications": true,
+    "dark_theme": true
+  },
+  "security": {
+    "session_timeout_min": 120,
+    "max_login_attempts": 5,
+    "enforce_2fa": false,
+    "ip_allowlist": ""
+  },
+  "notifications": {
+    "notify_deploy": true,
+    "notify_backup": true,
+    "notify_service_down": true,
+    "notify_ssl_expiry": true,
+    "webhook_url": "",
+    "cpu_alert_threshold": 85,
+    "ram_alert_threshold": 90
+  },
+  "maintenance": {
+    "maintenance_message": "Aggiornamento infrastruttura DNA Hub in corso. Riprova tra pochi minuti.",
+    "log_retention_days": 30
+  },
+  "integrations": [
+    {
+      "id": "github",
+      "name": "GitHub",
+      "subtitle": "Repository & CI/CD",
+      "connected": true,
+      "api_key": "",
+      "endpoint": "https://api.github.com",
+      "icon": "fa-brands fa-github"
+    },
+    {
+      "id": "supabase",
+      "name": "Supabase",
+      "subtitle": "Database & Auth cloud",
+      "connected": true,
+      "api_key": "",
+      "endpoint": "",
+      "icon": "fa-solid fa-bolt"
+    },
+    {
+      "id": "aruba",
+      "name": "Aruba Cloud",
+      "subtitle": "VPS & Infrastruttura",
+      "connected": true,
+      "api_key": "",
+      "endpoint": "",
+      "icon": "fa-solid fa-cloud"
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI (ChatGPT)",
+      "subtitle": "Assistente & Automazioni AI",
+      "connected": true,
+      "api_key": "",
+      "endpoint": "https://api.openai.com/v1",
+      "icon": "fa-solid fa-robot"
+    },
+    {
+      "id": "gemini",
+      "name": "Google Gemini",
+      "subtitle": "Analisi & Generazione AI",
+      "connected": true,
+      "api_key": "",
+      "endpoint": "",
+      "icon": "fa-solid fa-sparkles"
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek",
+      "subtitle": "Modelli codice & reasoning",
+      "connected": false,
+      "api_key": "",
+      "endpoint": "https://api.deepseek.com",
+      "icon": "fa-solid fa-water"
+    }
+  ],
+  "last_backup_at": "10/12/2026 21:52"
+}
