@@ -8,10 +8,14 @@ import os
 import shutil
 import json
 import re
+import copy
+import uuid
 from datetime import datetime
 
+# Inizializzazione dell'applicazione FastAPI
 app = FastAPI(title="DNA Hub API")
 
+# Configurazione CORS per permettere richieste dal frontend (anche da origini diverse)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -20,19 +24,24 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# --- CONFIGURAZIONE ---
+# --- CONFIGURAZIONE PERCORSI E FILE DI PERSISTENZA ---
 BASE_DIR = "/var/www"
 BACKEND_DIR = "/var/www/sala_di_controllo/dna_hub/backend"
 PROJECTS_FILE = os.path.join(BACKEND_DIR, "projects.json")
 ACTIVITIES_FILE = os.path.join(BACKEND_DIR, "activities.json")
 SERVICES_FILE = os.path.join(BACKEND_DIR, "services.json")
+KNOWLEDGE_FILE = os.path.join(BACKEND_DIR, "knowledge.json")
+KNOWLEDGE_ATTACHMENTS_DIR = os.path.join(BACKEND_DIR, "knowledge_attachments")
+USERS_ACCESS_FILE = os.path.join(BACKEND_DIR, "users_access.json")
 BACKUP_DIR = "/root"
 
-# Inizializza il contatore CPU di psutil al primo avvio
+# Inizializza la baseline del contatore CPU di psutil al primo avvio
 psutil.cpu_percent(interval=None)
 
 
+# --- FUNZIONI HELPER GENERICHE ---
 def load_json_list(filepath: str, default_data: list | None = None) -> list:
+    """Carica una lista JSON da disco; se il file non esiste, lo inizializza con default_data."""
     os.makedirs(os.path.dirname(filepath), exist_ok=True)
     fallback = json.loads(json.dumps(default_data)) if default_data is not None else []
     if not os.path.exists(filepath):
@@ -48,20 +57,24 @@ def load_json_list(filepath: str, default_data: list | None = None) -> list:
 
 
 def save_json_list(filepath: str, data: list) -> None:
+    """Salva una lista su file JSON con formattazione leggibile."""
     os.makedirs(os.path.dirname(filepath), exist_ok=True)
     with open(filepath, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
 
 
 def load_projects() -> list:
+    """Carica l'elenco dei progetti."""
     return load_json_list(PROJECTS_FILE, [])
 
 
 def save_projects(projects: list) -> None:
+    """Salva l'elenco dei progetti."""
     save_json_list(PROJECTS_FILE, projects)
 
 
 def log_activity(action_type: str, title: str, status: str = "success") -> None:
+    """Registra una nuova attività in cima allo storico (mantenendo gli ultimi 100 eventi)."""
     items = load_json_list(ACTIVITIES_FILE, [])
     now = datetime.now()
     items.insert(0, {
@@ -76,6 +89,7 @@ def log_activity(action_type: str, title: str, status: str = "success") -> None:
 
 
 def safe_path(path: str, root: str = BASE_DIR) -> str:
+    """Risolve un percorso relativo all'interno di `root` bloccando eventuali path traversal (../)."""
     clean_rel = path.lstrip("/\\") if path else ""
     full_path = os.path.abspath(os.path.join(root, clean_rel))
     root_abs = os.path.abspath(root)
@@ -85,6 +99,7 @@ def safe_path(path: str, root: str = BASE_DIR) -> str:
 
 
 def slugify_id(name: str) -> str:
+    """Genera un identificativo URL/ID pulito a partire da un nome."""
     slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
     return slug or "progetto"
 
@@ -92,12 +107,14 @@ def slugify_id(name: str) -> str:
 # --- API BASE ---
 @app.get("/")
 def read_root():
+    """Endpoint di benvenuto / health check base."""
     return {"message": "Benvenuto nel backend di DNA Hub"}
 
 
 # --- API STATISTICHE ---
 @app.get("/api/stats")
 def get_system_stats():
+    """Restituisce l'utilizzo attuale di CPU, RAM e disco della VPS."""
     cpu = psutil.cpu_percent(interval=None)
     ram = psutil.virtual_memory()
     disk = psutil.disk_usage("/")
@@ -119,6 +136,7 @@ class CommandRequest(BaseModel):
 
 @app.post("/api/terminal")
 def execute_command(req: CommandRequest):
+    """Esegue un comando shell sulla VPS con timeout di 10 secondi."""
     if not req.command.strip():
         return {"output": ""}
     try:
@@ -140,6 +158,7 @@ def execute_command(req: CommandRequest):
 # --- API FILE MANAGER ---
 @app.get("/api/files")
 def list_files(path: str = ""):
+    """Elenca file e cartelle all'interno di BASE_DIR."""
     target_path = safe_path(path)
     if not os.path.exists(target_path):
         raise HTTPException(status_code=404, detail="Percorso non trovato.")
@@ -163,6 +182,7 @@ def list_files(path: str = ""):
 
 @app.get("/api/file-content")
 def get_file_content(path: str):
+    """Legge il contenuto testuale UTF-8 di un file consentito."""
     target_path = safe_path(path)
     if not os.path.isfile(target_path):
         raise HTTPException(status_code=400, detail="Non è un file.")
@@ -193,6 +213,7 @@ class SaveFileRequest(BaseModel):
 
 @app.post("/api/save-file")
 def save_file_content(req: SaveFileRequest):
+    """Salva il contenuto testuale su un file esistente o nuovo."""
     target_path = safe_path(req.path)
     try:
         with open(target_path, "w", encoding="utf-8") as f:
@@ -210,6 +231,7 @@ class CreateItemRequest(BaseModel):
 
 @app.post("/api/create-item")
 def create_item(req: CreateItemRequest):
+    """Crea una nuova cartella o un nuovo file vuoto."""
     if not req.name or "/" in req.name or "\\" in req.name:
         raise HTTPException(status_code=400, detail="Nome non valido.")
     target_path = safe_path(os.path.join(req.path, req.name))
@@ -232,6 +254,7 @@ class DeleteItemRequest(BaseModel):
 
 @app.post("/api/delete-item")
 def delete_item(req: DeleteItemRequest):
+    """Elimina un file o una cartella (impedendo la cancellazione di BASE_DIR)."""
     target_path = safe_path(os.path.join(req.path, req.name))
     if os.path.abspath(target_path) == os.path.abspath(BASE_DIR):
         raise HTTPException(status_code=403, detail="Impossibile eliminare la directory radice.")
@@ -251,6 +274,7 @@ def delete_item(req: DeleteItemRequest):
 
 @app.post("/api/upload")
 async def upload_file(file: UploadFile = File(...), path: str = Form("")):
+    """Carica un file nella cartella selezionata."""
     try:
         target_dir = safe_path(path)
         os.makedirs(target_dir, exist_ok=True)
@@ -267,6 +291,7 @@ async def upload_file(file: UploadFile = File(...), path: str = Form("")):
 
 @app.get("/api/download")
 def download_file(path: str):
+    """Scarica un file dal server."""
     target_path = safe_path(path)
     if not os.path.isfile(target_path):
         raise HTTPException(status_code=400, detail="Non è un file.")
@@ -281,6 +306,7 @@ class RenameItemRequest(BaseModel):
 
 @app.post("/api/rename")
 def rename_item(req: RenameItemRequest):
+    """Rinomina un file o una cartella."""
     old_path = safe_path(os.path.join(req.path, req.old_name))
     new_path = safe_path(os.path.join(req.path, req.new_name))
     try:
@@ -300,6 +326,7 @@ class ServiceRequest(BaseModel):
 
 @app.post("/api/services")
 def manage_service(req: ServiceRequest):
+    """Esegue restart, stop, start o reload su un servizio systemd."""
     if req.action not in ["restart", "stop", "start", "reload"]:
         raise HTTPException(status_code=400, detail="Azione non valida.")
     if not re.match(r"^[a-zA-Z0-9_.-]+$", req.service_name):
@@ -325,6 +352,7 @@ class ActionRequest(BaseModel):
 
 @app.post("/api/quick-actions")
 def quick_actions(req: ActionRequest):
+    """Esegue azioni rapide di manutenzione (reboot, pulizia cache apt, backup, update)."""
     commands = {
         "reboot": ["sudo", "reboot"],
         "clear_cache": ["sudo", "apt-get", "clean"],
@@ -360,6 +388,7 @@ def quick_actions(req: ActionRequest):
 # --- API ATTIVITÀ ---
 @app.get("/api/activities")
 def get_activities(limit: int = 3):
+    """Restituisce le ultime attività registrate."""
     items = load_json_list(ACTIVITIES_FILE, [])
     return items[:limit] if limit else items
 
@@ -367,6 +396,7 @@ def get_activities(limit: int = 3):
 # --- API PROGETTI ---
 @app.get("/api/projects")
 def get_projects():
+    """Restituisce tutti i progetti salvati."""
     try:
         return load_projects()
     except Exception as e:
@@ -375,6 +405,7 @@ def get_projects():
 
 @app.get("/api/projects/stats")
 def get_projects_stats():
+    """Restituisce i conteggi per stato dei progetti e il numero di servizi monitorati."""
     try:
         projects = load_projects()
         total = len(projects)
@@ -405,6 +436,7 @@ class NewProjectRequest(BaseModel):
 
 @app.post("/api/projects")
 def create_project(req: NewProjectRequest):
+    """Crea un nuovo progetto, predispone la cartella su disco e registra l'attività."""
     projects = load_projects()
     project_id = slugify_id(req.name)
 
@@ -463,6 +495,7 @@ class DeleteProjectRequest(BaseModel):
 
 @app.post("/api/projects/delete")
 def delete_project(req: DeleteProjectRequest):
+    """Rimuove un progetto dall'elenco e, se interna a BASE_DIR, elimina anche la cartella."""
     projects = load_projects()
     project_to_delete = next((p for p in projects if p["id"] == req.project_id), None)
     if not project_to_delete:
@@ -505,6 +538,7 @@ class UpdateProjectRequest(BaseModel):
 
 @app.post("/api/projects/update")
 def update_project(req: UpdateProjectRequest):
+    """Aggiorna i metadati di un progetto esistente."""
     projects = load_projects()
     project_found = False
     for p in projects:
@@ -534,6 +568,7 @@ class ProjectActionRequest(BaseModel):
 
 @app.post("/api/projects/deploy")
 def deploy_project(req: ProjectActionRequest):
+    """Esegue un `git pull` nella cartella del progetto e aggiorna last_deploy."""
     projects = load_projects()
     project = next((p for p in projects if p["id"] == req.project_id), None)
     if not project:
@@ -562,6 +597,7 @@ def deploy_project(req: ProjectActionRequest):
 
 @app.post("/api/projects/backup")
 def backup_project(req: ProjectActionRequest):
+    """Crea un archivio .tar.gz del progetto in BACKUP_DIR e aggiorna last_backup."""
     projects = load_projects()
     project = next((p for p in projects if p["id"] == req.project_id), None)
     if not project:
@@ -596,6 +632,7 @@ class DocsRequest(BaseModel):
 
 
 def get_project_doc_path(project: dict) -> str:
+    """Individua o definisce il percorso del file di documentazione Markdown del progetto."""
     proj_path = project.get("path")
     if proj_path and os.path.isdir(proj_path):
         for candidate in ["README.md", "DOCUMENTAZIONE.md", "docs.md"]:
@@ -611,6 +648,7 @@ def get_project_doc_path(project: dict) -> str:
 
 @app.post("/api/projects/docs")
 def get_project_docs(req: DocsRequest):
+    """Restituisce la documentazione del progetto (o un template iniziale se non esiste ancora)."""
     projects = load_projects()
     project = next((p for p in projects if p["id"] == req.project_id), None)
     if not project:
@@ -638,6 +676,7 @@ def get_project_docs(req: DocsRequest):
 
 @app.post("/api/projects/docs/save")
 def save_project_docs(req: DocsRequest):
+    """Salva su disco la documentazione aggiornata del progetto."""
     projects = load_projects()
     project = next((p for p in projects if p["id"] == req.project_id), None)
     if not project:
@@ -654,29 +693,6 @@ def save_project_docs(req: DocsRequest):
         raise HTTPException(status_code=500, detail=f"Errore salvataggio documentazione: {str(e)}")
 
 
-# --- LOGIN ---
-USERNAME = "admin"
-PASSWORD = "DnaHub2026#Aruba"
-
-
-class LoginRequest(BaseModel):
-    username: str
-    password: str
-
-
-@app.post("/api/login")
-async def login(req: LoginRequest):
-    if req.username == USERNAME and req.password == PASSWORD:
-        return {"status": "success", "token": "logged_in_secret_token", "message": "Login effettuato."}
-    raise HTTPException(status_code=401, detail="Credenziali non valide.")
-
-
-@app.get("/api/check-auth")
-async def check_auth(request: Request):
-    auth_header = request.headers.get("Authorization")
-    if auth_header == "Bearer logged_in_secret_token":
-        return {"authenticated": True}
-    return {"authenticated": False}
 
 
 # --- GESTIONE SERVIZI AVANZATA ---
@@ -757,14 +773,17 @@ DEFAULT_SERVICES_DATA = [
 
 
 def load_services_config() -> list:
+    """Carica l'elenco dei servizi monitorati."""
     return load_json_list(SERVICES_FILE, DEFAULT_SERVICES_DATA)
 
 
 def save_services_config(items: list) -> None:
+    """Salva l'elenco dei servizi monitorati."""
     save_json_list(SERVICES_FILE, items)
 
 
 def inspect_systemd_service(item: dict) -> dict:
+    """Ispeziona stato, memoria, timestamp di avvio e versione di un servizio systemd."""
     unit = item["service_name"]
     is_active = False
     uptime_str = "Non attivo"
@@ -840,6 +859,7 @@ def inspect_systemd_service(item: dict) -> dict:
 
 @app.get("/api/services/list")
 def get_services_list():
+    """Restituisce lo stato aggiornato di tutti i servizi configurati."""
     items = load_services_config()
     return [inspect_systemd_service(item) for item in items]
 
@@ -855,6 +875,7 @@ class NewServiceItemRequest(BaseModel):
 
 @app.post("/api/services/add")
 def add_service_item(req: NewServiceItemRequest):
+    """Aggiunge un nuovo servizio da monitorare nella vista Servizi."""
     items = load_services_config()
     new_id = slugify_id(req.name)
     if any(s["id"] == new_id for s in items):
@@ -885,6 +906,7 @@ class ServiceControlRequest(BaseModel):
 
 @app.post("/api/services/control")
 def control_service(req: ServiceControlRequest):
+    """Controlla l'esecuzione di un servizio tramite systemctl."""
     if req.action not in ["restart", "stop", "start", "reload"]:
         raise HTTPException(status_code=400, detail="Azione non valida.")
     if not re.match(r"^[a-zA-Z0-9_.-]+$", req.service_name):
@@ -913,6 +935,7 @@ class ServiceLogsRequest(BaseModel):
 
 @app.post("/api/services/logs")
 def get_service_logs(req: ServiceLogsRequest):
+    """Recupera le ultime N righe di journalctl per un servizio."""
     if not re.match(r"^[a-zA-Z0-9_.-]+$", req.service_name):
         raise HTTPException(status_code=400, detail="Nome servizio non valido.")
     try:
@@ -933,6 +956,7 @@ class ServiceConfigReadRequest(BaseModel):
 
 @app.post("/api/services/config/read")
 def read_service_config(req: ServiceConfigReadRequest):
+    """Legge il file o la directory di configurazione del servizio."""
     path = req.config_path.strip()
     if not path or not os.path.exists(path):
         return {"content": f"# File non trovato sul disco: {path}", "exists": False}
@@ -953,6 +977,7 @@ class ServiceConfigSaveRequest(BaseModel):
 
 @app.post("/api/services/config/save")
 def save_service_config(req: ServiceConfigSaveRequest):
+    """Scrive il contenuto aggiornato nel file di configurazione del servizio."""
     path = req.config_path.strip()
     if not path or os.path.isdir(path):
         raise HTTPException(status_code=400, detail="Percorso file non valido.")
@@ -987,11 +1012,13 @@ class DeleteSslRequest(BaseModel):
 
 
 def _is_valid_domain_or_cert_name(value: str) -> bool:
+    """Verifica che dominio o nome certificato contenga solo caratteri sicuri."""
     return bool(re.match(r"^[a-zA-Z0-9.-]+$", value)) and ".." not in value
 
 
 @app.get("/api/services/ssl")
 def list_ssl_certificates():
+    """Elenca i certificati SSL presenti in /etc/letsencrypt/live e la relativa scadenza."""
     live_dir = "/etc/letsencrypt/live"
     certs = []
 
@@ -1039,6 +1066,7 @@ def list_ssl_certificates():
 
 @app.post("/api/services/ssl/renew")
 def renew_ssl_certificates():
+    """Esegue il rinnovo automatico dei certificati tramite certbot renew."""
     try:
         res = subprocess.run(
             ["sudo", "certbot", "renew", "--non-interactive"],
@@ -1058,6 +1086,7 @@ def renew_ssl_certificates():
 
 @app.post("/api/services/ssl/add")
 def add_ssl_certificate(req: AddSslRequest):
+    """Richiede e configura un nuovo certificato Let's Encrypt per un dominio."""
     domain = req.domain.strip().lower()
     if not domain or not _is_valid_domain_or_cert_name(domain):
         return {"status": "error", "message": "Dominio non valido.", "output": ""}
@@ -1087,6 +1116,7 @@ def add_ssl_certificate(req: AddSslRequest):
 
 @app.post("/api/services/ssl/delete")
 def delete_ssl_certificate(req: DeleteSslRequest):
+    """Elimina (ed eventualmente revoca) un certificato SSL tramite Certbot."""
     cert_name = req.cert_name.strip()
     if not cert_name or not _is_valid_domain_or_cert_name(cert_name):
         return {"status": "error", "message": "Nome certificato non valido.", "output": ""}
@@ -1118,10 +1148,7 @@ def delete_ssl_certificate(req: DeleteSslRequest):
         return {"status": "error", "message": str(e), "output": ""}
 
 
-        # --- DNA KNOWLEDGE BASE ---
-KNOWLEDGE_FILE = os.path.join(BACKEND_DIR, "knowledge.json")
-KNOWLEDGE_ATTACHMENTS_DIR = os.path.join(BACKEND_DIR, "knowledge_attachments")
-
+# --- DNA KNOWLEDGE BASE ---
 DEFAULT_KNOWLEDGE_DATA = [
     {
         "id": "config-vps-pompeiana-2",
@@ -1211,10 +1238,12 @@ DEFAULT_KNOWLEDGE_DATA = [
 
 
 def load_knowledge_items() -> list:
+    """Carica gli elementi della DNA Knowledge Base."""
     return load_json_list(KNOWLEDGE_FILE, DEFAULT_KNOWLEDGE_DATA)
 
 
 def save_knowledge_items(items: list) -> None:
+    """Salva gli elementi della DNA Knowledge Base."""
     save_json_list(KNOWLEDGE_FILE, items)
 
 
@@ -1254,6 +1283,7 @@ def list_knowledge(
     q: str = "",
     starred_only: bool = False,
 ):
+    """Filtra e restituisce i documenti della Knowledge Base."""
     items = load_knowledge_items()
     filtered = []
 
@@ -1302,6 +1332,7 @@ def list_knowledge(
 
 @app.get("/api/knowledge/stats")
 def get_knowledge_stats():
+    """Calcola KPI e conteggi per categoria della Knowledge Base."""
     items = load_knowledge_items()
     projects = load_projects()
 
@@ -1336,6 +1367,7 @@ def get_knowledge_stats():
 
 @app.post("/api/knowledge")
 def create_knowledge_item(req: KnowledgeItemPayload):
+    """Crea un nuovo documento nella Knowledge Base con cronologia iniziale v1.0."""
     items = load_knowledge_items()
     now = datetime.now()
     base_slug = slugify_id(req.title)
@@ -1377,6 +1409,7 @@ def create_knowledge_item(req: KnowledgeItemPayload):
 
 @app.post("/api/knowledge/update")
 def update_knowledge_item(req: KnowledgeItemPayload):
+    """Aggiorna un documento esistente della Knowledge Base e aggiunge una voce versione."""
     if not req.id:
         raise HTTPException(status_code=400, detail="ID contenuto mancante.")
     items = load_knowledge_items()
@@ -1419,6 +1452,7 @@ def update_knowledge_item(req: KnowledgeItemPayload):
 
 @app.post("/api/knowledge/notes")
 def save_knowledge_note(req: KnowledgeNoteRequest):
+    """Salva rapidamente le note operative su un documento Knowledge."""
     items = load_knowledge_items()
     now = datetime.now()
     for it in items:
@@ -1433,6 +1467,7 @@ def save_knowledge_note(req: KnowledgeNoteRequest):
 
 @app.post("/api/knowledge/star")
 def toggle_knowledge_star(req: KnowledgeIdRequest):
+    """Attiva o disattiva il flag preferito (stella) di un elemento."""
     items = load_knowledge_items()
     for it in items:
         if it["id"] == req.id:
@@ -1444,6 +1479,7 @@ def toggle_knowledge_star(req: KnowledgeIdRequest):
 
 @app.post("/api/knowledge/delete")
 def delete_knowledge_item(req: KnowledgeIdRequest):
+    """Elimina un documento Knowledge e la relativa cartella allegati."""
     items = load_knowledge_items()
     target = next((it for it in items if it["id"] == req.id), None)
     if not target:
@@ -1461,6 +1497,7 @@ def delete_knowledge_item(req: KnowledgeIdRequest):
 
 @app.post("/api/knowledge/attachments/upload")
 async def upload_knowledge_attachment(item_id: str = Form(...), file: UploadFile = File(...)):
+    """Carica un file allegato associato a un elemento della Knowledge Base."""
     items = load_knowledge_items()
     target = next((it for it in items if it["id"] == item_id), None)
     if not target:
@@ -1493,6 +1530,7 @@ async def upload_knowledge_attachment(item_id: str = Form(...), file: UploadFile
 
 @app.get("/api/knowledge/attachments/download")
 def download_knowledge_attachment(item_id: str, name: str):
+    """Scarica un allegato verificando che resti dentro KNOWLEDGE_ATTACHMENTS_DIR."""
     safe_item_id = re.sub(r"[^a-zA-Z0-9_-]", "", item_id)
     safe_name = os.path.basename(name)
     full_path = os.path.abspath(os.path.join(KNOWLEDGE_ATTACHMENTS_DIR, safe_item_id, safe_name))
@@ -1509,6 +1547,7 @@ class DeleteAttachmentRequest(BaseModel):
 
 @app.post("/api/knowledge/attachments/delete")
 def delete_knowledge_attachment(req: DeleteAttachmentRequest):
+    """Elimina un allegato dal disco e dai metadati del documento."""
     items = load_knowledge_items()
     target = next((it for it in items if it["id"] == req.item_id), None)
     if not target:
@@ -1524,3 +1563,865 @@ def delete_knowledge_attachment(req: DeleteAttachmentRequest):
     target["attachments"] = [a for a in target.get("attachments", []) if a.get("name") != safe_name]
     save_knowledge_items(items)
     return {"status": "success", "message": "Allegato rimosso.", "item": target}
+
+
+# --- UTENTI E ACCESSI ---
+# Definizione dei moduli applicativi su cui assegnare permessi granulari (view/create/edit/delete)
+DEFAULT_MODULES = [
+    {"key": "dashboard", "label": "Dashboard", "icon": "fa-solid fa-house"},
+    {"key": "projects", "label": "Progetti", "icon": "fa-solid fa-folder-tree"},
+    {"key": "vps", "label": "VPS Manager", "icon": "fa-solid fa-server"},
+    {"key": "services", "label": "Servizi", "icon": "fa-solid fa-gears"},
+    {"key": "knowledge", "label": "DNA Knowledge", "icon": "fa-solid fa-brain"},
+    {"key": "users", "label": "Utenti e Accessi", "icon": "fa-solid fa-users-gear"},
+    {"key": "settings", "label": "Impostazioni", "icon": "fa-solid fa-sliders"},
+]
+
+# Template predefiniti per i ruoli disponibili nel sistema
+ROLE_TEMPLATES = {
+    "Super Admin": {
+        "description": "Accesso totale al sistema.",
+        "badge_class": "purple",
+        "perms": {
+            "dashboard": {"view": True, "create": False, "edit": False, "delete": False},
+            "projects": {"view": True, "create": True, "edit": True, "delete": True},
+            "vps": {"view": True, "create": True, "edit": True, "delete": True},
+            "services": {"view": True, "create": True, "edit": True, "delete": True},
+            "knowledge": {"view": True, "create": True, "edit": True, "delete": True},
+            "users": {"view": True, "create": True, "edit": True, "delete": True},
+            "settings": {"view": True, "create": True, "edit": True, "delete": True},
+        },
+    },
+    "Admin": {
+        "description": "Gestisce progetti, VPS, servizi e knowledge.",
+        "badge_class": "slate",
+        "perms": {
+            "dashboard": {"view": True, "create": False, "edit": False, "delete": False},
+            "projects": {"view": True, "create": True, "edit": True, "delete": False},
+            "vps": {"view": True, "create": True, "edit": True, "delete": False},
+            "services": {"view": True, "create": True, "edit": True, "delete": False},
+            "knowledge": {"view": True, "create": True, "edit": True, "delete": True},
+            "users": {"view": True, "create": False, "edit": False, "delete": False},
+            "settings": {"view": True, "create": False, "edit": True, "delete": False},
+        },
+    },
+    "Collaboratore": {
+        "description": "Lavora sui progetti con permessi limitati.",
+        "badge_class": "emerald",
+        "perms": {
+            "dashboard": {"view": True, "create": False, "edit": False, "delete": False},
+            "projects": {"view": True, "create": True, "edit": True, "delete": False},
+            "vps": {"view": True, "create": False, "edit": False, "delete": False},
+            "services": {"view": True, "create": False, "edit": False, "delete": False},
+            "knowledge": {"view": True, "create": True, "edit": True, "delete": False},
+            "users": {"view": False, "create": False, "edit": False, "delete": False},
+            "settings": {"view": False, "create": False, "edit": False, "delete": False},
+        },
+    },
+    "Cliente": {
+        "description": "Accesso ai propri progetti e documentazione.",
+        "badge_class": "amber",
+        "perms": {
+            "dashboard": {"view": True, "create": False, "edit": False, "delete": False},
+            "projects": {"view": True, "create": False, "edit": False, "delete": False},
+            "vps": {"view": False, "create": False, "edit": False, "delete": False},
+            "services": {"view": False, "create": False, "edit": False, "delete": False},
+            "knowledge": {"view": True, "create": False, "edit": False, "delete": False},
+            "users": {"view": False, "create": False, "edit": False, "delete": False},
+            "settings": {"view": False, "create": False, "edit": False, "delete": False},
+        },
+    },
+}
+
+
+def _default_users_store() -> dict:
+    """Dati iniziali di esempio per utenti, inviti e log di accesso."""
+    return {
+        "users": [
+            {
+                "id": "usr-andrea",
+                "name": "Andrea Di Napoli",
+                "email": "andrea@dnainformatica.com",
+                "role": "Super Admin",
+                "status": "Attivo",
+                "last_access": "Oggi, 18:12",
+                "phone": "+39 333 000 0001",
+                "department": "Direzione Tecnica",
+                "notes": "Account amministratore principale DNA Hub.",
+                "permissions": copy.deepcopy(ROLE_TEMPLATES["Super Admin"]["perms"]),
+                "sessions": [
+                    {"id": "ses-101", "device": "Windows 11 • Edge", "ip": "81.127.84.109", "location": "Pompei, IT", "last_active": "Attiva ora"},
+                    {"id": "ses-102", "device": "SSH / CLI VPS-DNA", "ip": "188.213.XX.XX", "location": "Server-DNA", "last_active": "Oggi, 17:40"},
+                ],
+            },
+            {
+                "id": "usr-mario",
+                "name": "Mario Rossi",
+                "email": "mario.rossi@dnainformatica.com",
+                "role": "Admin",
+                "status": "Attivo",
+                "last_access": "Oggi, 16:05",
+                "phone": "+39 333 000 0002",
+                "department": "Infrastruttura & DevOps",
+                "notes": "Gestione deploy e manutenzione servizi.",
+                "permissions": copy.deepcopy(ROLE_TEMPLATES["Admin"]["perms"]),
+                "sessions": [
+                    {"id": "ses-201", "device": "macOS • Chrome", "ip": "93.42.18.14", "location": "Napoli, IT", "last_active": "Oggi, 16:05"},
+                ],
+            },
+            {
+                "id": "usr-luca",
+                "name": "Luca Verdi",
+                "email": "luca.verdi@dnainformatica.com",
+                "role": "Collaboratore",
+                "status": "Attivo",
+                "last_access": "Ieri, 19:20",
+                "phone": "+39 333 000 0003",
+                "department": "Sviluppo Web",
+                "notes": "Sviluppo applicazioni e documentazione.",
+                "permissions": copy.deepcopy(ROLE_TEMPLATES["Collaboratore"]["perms"]),
+                "sessions": [],
+            },
+            {
+                "id": "usr-giulia",
+                "name": "Giulia Ferrara",
+                "email": "giulia.ferrara@dnainformatica.com",
+                "role": "Collaboratore",
+                "status": "Attivo",
+                "last_access": "09/12/2026, 15:48",
+                "phone": "+39 333 000 0004",
+                "department": "Sviluppo & Knowledge",
+                "notes": "Redazione procedure e case study.",
+                "permissions": copy.deepcopy(ROLE_TEMPLATES["Collaboratore"]["perms"]),
+                "sessions": [],
+            },
+            {
+                "id": "usr-bianca",
+                "name": "Bianca Marino",
+                "email": "bianca.marino@cliente.it",
+                "role": "Cliente",
+                "status": "Attivo",
+                "last_access": "08/12/2026, 11:10",
+                "phone": "+39 333 000 0005",
+                "department": "La Pompeiana 2",
+                "notes": "Consultazione avanzamento progetto e guide.",
+                "permissions": copy.deepcopy(ROLE_TEMPLATES["Cliente"]["perms"]),
+                "sessions": [],
+            },
+            {
+                "id": "usr-carlo",
+                "name": "Carlo Palmieri",
+                "email": "carlo.palmieri@cliente.it",
+                "role": "Cliente",
+                "status": "Attivo",
+                "last_access": "07/12/2026, 09:30",
+                "phone": "+39 333 000 0006",
+                "department": "Archivio Libri",
+                "notes": "Accesso in sola lettura ai propri documenti.",
+                "permissions": copy.deepcopy(ROLE_TEMPLATES["Cliente"]["perms"]),
+                "sessions": [
+                    {"id": "ses-601", "device": "Windows • Chrome", "ip": "79.24.112.50", "location": "Salerno, IT", "last_active": "07/12/2026, 09:30"},
+                ],
+            },
+        ],
+        "invites": [
+            {
+                "id": "inv-1",
+                "email": "nuovo.collab@dnainformatica.com",
+                "role": "Collaboratore",
+                "sent_at": "09/12/2026",
+                "status": "In attesa",
+            }
+        ],
+        "access_logs": [
+            {"time": "Oggi, 18:12", "user": "Andrea Di Napoli", "event": "Accesso riuscito da 81.127.84.109", "status": "ok"},
+            {"time": "Oggi, 16:05", "user": "Mario Rossi", "event": "Aggiornamento configurazione servizi", "status": "ok"},
+            {"time": "Ieri, 19:20", "user": "Luca Verdi", "event": "Modifica documento DNA Knowledge", "status": "ok"},
+            {"time": "08/12/2026, 11:10", "user": "Bianca Marino", "event": "Visualizzazione progetto La Pompeiana 2", "status": "info"},
+        ],
+    }
+
+
+def load_users_store() -> dict:
+    """Carica lo store JSON di utenti, inviti e log di accesso; lo crea se assente."""
+    os.makedirs(BACKEND_DIR, exist_ok=True)
+    if not os.path.exists(USERS_ACCESS_FILE):
+        data = _default_users_store()
+        save_users_store(data)
+        return data
+    try:
+        with open(USERS_ACCESS_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict) and isinstance(data.get("users"), list):
+            data.setdefault("invites", [])
+            data.setdefault("access_logs", [])
+            return data
+    except Exception:
+        pass
+    data = _default_users_store()
+    save_users_store(data)
+    return data
+
+
+def save_users_store(data: dict) -> None:
+    """Salva su disco lo store di utenti e accessi."""
+    os.makedirs(BACKEND_DIR, exist_ok=True)
+    with open(USERS_ACCESS_FILE, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+
+
+# --- MODELLI RICHIESTA UTENTI E ACCESSI ---
+class CreateUserRequest(BaseModel):
+    name: str
+    email: str
+    role: str = "Collaboratore"
+    status: str = "Attivo"
+    phone: str = ""
+    department: str = ""
+    notes: str = ""
+
+
+class UpdateUserRequest(BaseModel):
+    id: str
+    name: str | None = None
+    email: str | None = None
+    role: str | None = None
+    status: str | None = None
+    phone: str | None = None
+    department: str | None = None
+    notes: str | None = None
+    apply_role_template: bool = False
+
+
+class UpdateUserPermissionsRequest(BaseModel):
+    user_id: str
+    permissions: dict
+
+
+class RevokeSessionRequest(BaseModel):
+    user_id: str
+    session_id: str
+
+
+class CreateInviteRequest(BaseModel):
+    email: str
+    role: str = "Collaboratore"
+
+
+class DeleteUserRequest(BaseModel):
+    user_id: str
+
+
+# --- ENDPOINT UTENTI E ACCESSI ---
+@app.get("/api/users-access")
+def get_users_access(q: str = "", role: str = "Tutti i ruoli", status: str = "Tutti gli stati"):
+    """Restituisce KPI, moduli, ruoli, utenti filtrati, inviti e log accessi."""
+    store = load_users_store()
+    all_users = store.get("users", [])
+    q_low = (q or "").strip().lower()
+
+    # Applica filtri di ricerca testuale, ruolo e stato
+    filtered = []
+    for u in all_users:
+        if role and role != "Tutti i ruoli" and u.get("role") != role:
+            continue
+        if status and status != "Tutti gli stati" and u.get("status") != status:
+            continue
+        if q_low:
+            hay = f"{u.get('name', '')} {u.get('email', '')} {u.get('role', '')} {u.get('department', '')}".lower()
+            if q_low not in hay:
+                continue
+        filtered.append(u)
+
+    total_users = len(all_users)
+    active_users = sum(1 for u in all_users if u.get("status") == "Attivo")
+    active_pct = round((active_users / total_users) * 100) if total_users else 0
+    active_sessions = sum(len(u.get("sessions") or []) for u in all_users if u.get("status") == "Attivo")
+
+    role_defs = [
+        {"name": k, "description": v["description"], "badge_class": v["badge_class"]}
+        for k, v in ROLE_TEMPLATES.items()
+    ]
+
+    return {
+        "stats": {
+            "total_users": total_users,
+            "new_this_month": 2,
+            "active_users": active_users,
+            "active_pct": active_pct,
+            "roles_count": len(ROLE_TEMPLATES),
+            "roles_summary": ", ".join(ROLE_TEMPLATES.keys()),
+            "active_sessions": active_sessions,
+        },
+        "modules": DEFAULT_MODULES,
+        "roles": role_defs,
+        "users": filtered,
+        "invites": store.get("invites", []),
+        "access_logs": store.get("access_logs", []),
+    }
+
+
+@app.post("/api/users-access/users")
+def create_access_user(req: CreateUserRequest):
+    """Crea un nuovo utente assegnandogli i permessi predefiniti del ruolo scelto."""
+    name = (req.name or "").strip()
+    email = (req.email or "").strip()
+    if not name or not email:
+        raise HTTPException(status_code=400, detail="Nome ed email sono obbligatori.")
+
+    role = req.role if req.role in ROLE_TEMPLATES else "Collaboratore"
+    store = load_users_store()
+    now_str = datetime.now().strftime("%d/%m/%Y, %H:%M")
+
+    new_user = {
+        "id": f"usr-{uuid.uuid4().hex[:8]}",
+        "name": name,
+        "email": email,
+        "role": role,
+        "status": req.status if req.status in ("Attivo", "Sospeso") else "Attivo",
+        "last_access": "Mai",
+        "phone": (req.phone or "").strip(),
+        "department": (req.department or "").strip(),
+        "notes": (req.notes or "").strip(),
+        "permissions": copy.deepcopy(ROLE_TEMPLATES[role]["perms"]),
+        "sessions": [],
+    }
+
+    store["users"].append(new_user)
+    store.setdefault("access_logs", []).insert(0, {
+        "time": now_str,
+        "user": name,
+        "event": f"Nuovo utente creato con ruolo {role}",
+        "status": "ok",
+    })
+    save_users_store(store)
+    log_activity("users", f"Nuovo utente aggiunto – {name} ({role})", "success")
+    return {"status": "success", "message": f"Utente '{name}' creato.", "user": new_user}
+
+
+@app.post("/api/users-access/users/update")
+def update_access_user(req: UpdateUserRequest):
+    """Aggiorna dati anagrafici, ruolo, stato o note di un utente esistente."""
+    store = load_users_store()
+    now_str = datetime.now().strftime("%d/%m/%Y, %H:%M")
+
+    for u in store.get("users", []):
+        if u.get("id") == req.id:
+            if req.name is not None and req.name.strip():
+                u["name"] = req.name.strip()
+            if req.email is not None and req.email.strip():
+                u["email"] = req.email.strip()
+            if req.role is not None and req.role in ROLE_TEMPLATES:
+                u["role"] = req.role
+                if req.apply_role_template:
+                    u["permissions"] = copy.deepcopy(ROLE_TEMPLATES[req.role]["perms"])
+            if req.status is not None and req.status in ("Attivo", "Sospeso"):
+                u["status"] = req.status
+            if req.phone is not None:
+                u["phone"] = req.phone.strip()
+            if req.department is not None:
+                u["department"] = req.department.strip()
+            if req.notes is not None:
+                u["notes"] = req.notes.strip()
+
+            store.setdefault("access_logs", []).insert(0, {
+                "time": now_str,
+                "user": u.get("name", req.id),
+                "event": f"Profilo aggiornato (Ruolo: {u.get('role')}, Stato: {u.get('status')})",
+                "status": "ok",
+            })
+            save_users_store(store)
+            log_activity("users", f"Aggiornato utente – {u.get('name')}", "info")
+            return {"status": "success", "message": "Utente aggiornato.", "user": u}
+
+    raise HTTPException(status_code=404, detail="Utente non trovato.")
+
+
+@app.post("/api/users-access/permissions")
+def update_user_permissions(req: UpdateUserPermissionsRequest):
+    """Salva la matrice dei permessi modulari (view, create, edit, delete) per l'utente."""
+    store = load_users_store()
+    now_str = datetime.now().strftime("%d/%m/%Y, %H:%M")
+
+    for u in store.get("users", []):
+        if u.get("id") == req.user_id:
+            current_perms = u.get("permissions") or {}
+            for mod in DEFAULT_MODULES:
+                k = mod["key"]
+                inc = req.permissions.get(k) or {}
+                existing = current_perms.get(k) or {"view": False, "create": False, "edit": False, "delete": False}
+                current_perms[k] = {
+                    "view": bool(inc.get("view", existing.get("view", False))),
+                    "create": bool(inc.get("create", existing.get("create", False))),
+                    "edit": bool(inc.get("edit", existing.get("edit", False))),
+                    "delete": bool(inc.get("delete", existing.get("delete", False))),
+                }
+            u["permissions"] = current_perms
+            store.setdefault("access_logs", []).insert(0, {
+                "time": now_str,
+                "user": u.get("name", req.user_id),
+                "event": "Permessi modulari aggiornati",
+                "status": "ok",
+            })
+            save_users_store(store)
+            return {"status": "success", "message": "Permessi salvati.", "user": u}
+
+    raise HTTPException(status_code=404, detail="Utente non trovato.")
+
+
+@app.post("/api/users-access/sessions/revoke")
+def revoke_user_session(req: RevokeSessionRequest):
+    """Revoca una sessione attiva associata a un utente."""
+    store = load_users_store()
+    now_str = datetime.now().strftime("%d/%m/%Y, %H:%M")
+
+    for u in store.get("users", []):
+        if u.get("id") == req.user_id:
+            before = len(u.get("sessions") or [])
+            u["sessions"] = [s for s in (u.get("sessions") or []) if s.get("id") != req.session_id]
+            if len(u["sessions"]) == before:
+                raise HTTPException(status_code=404, detail="Sessione non trovata.")
+            store.setdefault("access_logs", []).insert(0, {
+                "time": now_str,
+                "user": u.get("name", req.user_id),
+                "event": f"Sessione {req.session_id} revocata",
+                "status": "warning",
+            })
+            save_users_store(store)
+            return {"status": "success", "message": "Sessione revocata.", "user": u}
+
+    raise HTTPException(status_code=404, detail="Utente non trovato.")
+
+
+@app.post("/api/users-access/invites")
+def create_access_invite(req: CreateInviteRequest):
+    """Registra un nuovo invito utente con ruolo predefinito."""
+    email = (req.email or "").strip()
+    if not email:
+        raise HTTPException(status_code=400, detail="Email invito obbligatoria.")
+    role = req.role if req.role in ROLE_TEMPLATES else "Collaboratore"
+    store = load_users_store()
+    now_date = datetime.now().strftime("%d/%m/%Y")
+
+    inv = {
+        "id": f"inv-{uuid.uuid4().hex[:8]}",
+        "email": email,
+        "role": role,
+        "sent_at": now_date,
+        "status": "In attesa",
+    }
+    store.setdefault("invites", []).insert(0, inv)
+    store.setdefault("access_logs", []).insert(0, {
+        "time": datetime.now().strftime("%d/%m/%Y, %H:%M"),
+        "user": email,
+        "event": f"Invito inviato con ruolo {role}",
+        "status": "info",
+    })
+    save_users_store(store)
+    return {"status": "success", "message": f"Invito registrato per {email}.", "invite": inv}
+
+
+@app.post("/api/users-access/delete")
+def delete_access_user(req: DeleteUserRequest):
+    """Elimina un account utente e registra l'evento nei log."""
+    store = load_users_store()
+    target = next((u for u in store.get("users", []) if u.get("id") == req.user_id), None)
+    if not target:
+        raise HTTPException(status_code=404, detail="Utente non trovato.")
+
+    store["users"] = [u for u in store.get("users", []) if u.get("id") != req.user_id]
+    store.setdefault("access_logs", []).insert(0, {
+        "time": datetime.now().strftime("%d/%m/%Y, %H:%M"),
+        "user": target.get("name", req.user_id),
+        "event": "Account utente eliminato",
+        "status": "warning",
+    })
+    save_users_store(store)
+    log_activity("users", f"Utente rimosso – {target.get('name')}", "warning")
+    return {"status": "success", "message": "Utente eliminato."}
+
+
+
+import hashlib
+
+# --- IMPOSTAZIONI DI SISTEMA ---
+SETTINGS_FILE = os.path.join(BACKEND_DIR, "settings.json")
+SETTINGS_BACKUP_DIR = os.path.join(BACKEND_DIR, "settings_backups")
+
+
+def _hash_password(raw: str) -> str:
+    """Restituisce l'hash SHA-256 di una password per non salvarla in chiaro."""
+    return hashlib.sha256((raw or "").encode("utf-8")).hexdigest()
+
+
+def _default_settings() -> dict:
+    """Struttura predefinita completa delle impostazioni di DNA Hub."""
+    return {
+        "profile": {
+            "first_name": "Andrea",
+            "last_name": "Di Napoli",
+            "email": "andrea@dnainformatica.com",
+            "role": "Super Admin",
+            "status": "Account attivo",
+            "avatar_text": "A",
+            "password_hash": _hash_password(PASSWORD),
+        },
+        "appearance": {
+            "theme": "dark",
+            "accent": "blue",
+            "compact_ui": False,
+            "animations": True,
+        },
+        "preferences": {
+            "default_tab": "dashboard",
+            "stats_refresh_sec": 5,
+            "table_page_size": 10,
+            "confirm_destructive": True,
+        },
+        "company": {
+            "name": "DNA Informatica",
+            "vat": "",
+            "city": "Pompei (NA), Italia",
+            "hub_domain": "https://hub.dnainformatica.com",
+            "support_email": "supporto@dnainformatica.com",
+        },
+        "locale": {
+            "language": "it",
+            "timezone": "Europe/Rome",
+            "date_format": "DD/MM/YYYY",
+        },
+        "quick": {
+            "maintenance_mode": False,
+            "system_logging": True,
+            "auto_config_backup": True,
+            "email_notifications": True,
+            "dark_theme": True,
+        },
+        "security": {
+            "session_timeout_min": 120,
+            "max_login_attempts": 5,
+            "enforce_2fa": False,
+            "ip_allowlist": "",
+        },
+        "notifications": {
+            "notify_deploy": True,
+            "notify_backup": True,
+            "notify_service_down": True,
+            "notify_ssl_expiry": True,
+            "webhook_url": "",
+            "cpu_alert_threshold": 85,
+            "ram_alert_threshold": 90,
+        },
+        "maintenance": {
+            "maintenance_message": "Aggiornamento infrastruttura DNA Hub in corso. Riprova tra pochi minuti.",
+            "log_retention_days": 30,
+        },
+        "integrations": [
+            {"id": "github", "name": "GitHub", "subtitle": "Repository & CI/CD", "connected": True, "api_key": "", "endpoint": "https://api.github.com", "icon": "fa-brands fa-github"},
+            {"id": "supabase", "name": "Supabase", "subtitle": "Database & Auth cloud", "connected": True, "api_key": "", "endpoint": "", "icon": "fa-solid fa-bolt"},
+            {"id": "aruba", "name": "Aruba Cloud", "subtitle": "VPS & Infrastruttura", "connected": True, "api_key": "", "endpoint": "", "icon": "fa-solid fa-cloud"},
+            {"id": "openai", "name": "OpenAI (ChatGPT)", "subtitle": "Assistente & Automazioni AI", "connected": True, "api_key": "", "endpoint": "https://api.openai.com/v1", "icon": "fa-solid fa-robot"},
+            {"id": "gemini", "name": "Google Gemini", "subtitle": "Analisi & Generazione AI", "connected": True, "api_key": "", "endpoint": "", "icon": "fa-solid fa-sparkles"},
+            {"id": "deepseek", "name": "DeepSeek", "subtitle": "Modelli codice & reasoning", "connected": False, "api_key": "", "endpoint": "https://api.deepseek.com", "icon": "fa-solid fa-water"},
+        ],
+        "last_backup_at": "Automatico attivo",
+    }
+
+
+def _sanitize_settings_for_client(cfg: dict) -> dict:
+    """Rimuove password_hash e indica solo se esiste una API key configurata."""
+    out = copy.deepcopy(cfg)
+    prof = out.get("profile") or {}
+    prof.pop("password_hash", None)
+    out["profile"] = prof
+
+    for integ in out.get("integrations") or []:
+        raw_key = integ.get("api_key") or ""
+        integ["has_api_key"] = bool(raw_key.strip())
+        integ["api_key"] = ""  # Non espone mai il segreto in chiaro verso il browser
+    return out
+
+
+def load_settings_store() -> dict:
+    """Carica settings.json unendo eventuali nuove chiavi del default."""
+    base = _default_settings()
+    os.makedirs(BACKEND_DIR, exist_ok=True)
+    if not os.path.exists(SETTINGS_FILE):
+        with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
+            json.dump(base, f, indent=2, ensure_ascii=False)
+        return base
+    try:
+        with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
+            saved = json.load(f)
+        if isinstance(saved, dict):
+            # Merge ricorsivo leggero per non perdere nuovi campi aggiunti in aggiornamenti futuri
+            for k, v in saved.items():
+                if isinstance(v, dict) and isinstance(base.get(k), dict):
+                    base[k].update(v)
+                else:
+                    base[k] = v
+    except Exception:
+        pass
+    return base
+
+
+def save_settings_store(cfg: dict) -> None:
+    """Salva settings.json su disco."""
+    os.makedirs(BACKEND_DIR, exist_ok=True)
+    with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, indent=2, ensure_ascii=False)
+
+
+class SaveSettingsRequest(BaseModel):
+    profile: dict | None = None
+    appearance: dict | None = None
+    preferences: dict | None = None
+    company: dict | None = None
+    locale: dict | None = None
+    quick: dict | None = None
+    security: dict | None = None
+    notifications: dict | None = None
+    maintenance: dict | None = None
+    integrations: list[dict] | None = None
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str
+
+
+class UpdateIntegrationRequest(BaseModel):
+    id: str
+    connected: bool
+    api_key: str | None = None
+    endpoint: str | None = None
+
+
+@app.get("/api/settings")
+def get_settings():
+    """Restituisce configurazione, KPI di sintesi e informazioni di sistema."""
+    cfg = load_settings_store()
+    integrations = cfg.get("integrations") or []
+    connected_count = sum(1 for i in integrations if i.get("connected"))
+    quick = cfg.get("quick") or {}
+    sec = cfg.get("security") or {}
+
+    # Calcola sintesi stato sicurezza e configurazione
+    security_active = int(sec.get("session_timeout_min") or 0) > 0 and not quick.get("maintenance_mode")
+    config_complete = bool((cfg.get("profile") or {}).get("email")) and bool((cfg.get("company") or {}).get("name"))
+
+    return {
+        "settings": _sanitize_settings_for_client(cfg),
+        "kpis": {
+            "config_status": "Completa" if config_complete else "Da completare",
+            "config_ok": config_complete,
+            "security_status": "Attiva" if security_active else "Attenzione",
+            "integrations_connected": connected_count,
+            "integrations_total": len(integrations),
+            "notifications_status": "Attive" if quick.get("email_notifications") else "Disattive",
+            "backup_status": "Automatico" if quick.get("auto_config_backup") else "Manuale",
+        },
+        "system_info": {
+            "hostname": os.uname().nodename if hasattr(os, "uname") else "Server-DNA",
+            "base_dir": BASE_DIR,
+            "backend_dir": BACKEND_DIR,
+            "api_port": 8000,
+            "python_version": os.sys.version.split()[0],
+        },
+    }
+
+
+@app.post("/api/settings")
+def save_settings(req: SaveSettingsRequest):
+    """Aggiorna le sezioni inviate di settings.json ed esegue backup se abilitato."""
+    cfg = load_settings_store()
+
+    for section in ("profile", "appearance", "preferences", "company", "locale", "quick", "security", "notifications", "maintenance"):
+        incoming = getattr(req, section)
+        if isinstance(incoming, dict):
+            current = cfg.get(section) or {}
+            # Evita che il client sovrascriva l'hash password con campi non previsti
+            incoming_clean = {k: v for k, v in incoming.items() if k != "password_hash"}
+            current.update(incoming_clean)
+            cfg[section] = current
+
+    # Aggiorna iniziali avatar in automatico se cambiano nome/cognome
+    prof = cfg.get("profile") or {}
+    first = (prof.get("first_name") or "").strip()
+    last = (prof.get("last_name") or "").strip()
+    if first or last:
+        prof["avatar_text"] = ((first[:1] + last[:1]) or first[:1] or "A").upper()
+        cfg["profile"] = prof
+
+    # Sincronizza toggle tema scuro tra quick e appearance
+    quick = cfg.get("quick") or {}
+    app_cfg = cfg.get("appearance") or {}
+    if "dark_theme" in quick:
+        app_cfg["theme"] = "dark" if quick["dark_theme"] else "light"
+    elif "theme" in app_cfg:
+        quick["dark_theme"] = app_cfg["theme"] == "dark"
+    cfg["quick"] = quick
+    cfg["appearance"] = app_cfg
+
+    if isinstance(req.integrations, list):
+        existing_by_id = {i.get("id"): i for i in (cfg.get("integrations") or [])}
+        for inc in req.integrations:
+            iid = inc.get("id")
+            if iid and iid in existing_by_id:
+                target = existing_by_id[iid]
+                if "connected" in inc:
+                    target["connected"] = bool(inc["connected"])
+                if "endpoint" in inc and inc["endpoint"] is not None:
+                    target["endpoint"] = str(inc["endpoint"]).strip()
+                # Aggiorna api_key solo se ne viene fornita una nuova non vuota
+                if inc.get("api_key"):
+                    target["api_key"] = str(inc["api_key"]).strip()
+
+    save_settings_store(cfg)
+
+    if quick.get("auto_config_backup"):
+        os.makedirs(SETTINGS_BACKUP_DIR, exist_ok=True)
+        snap_path = os.path.join(SETTINGS_BACKUP_DIR, "settings_latest.json")
+        with open(snap_path, "w", encoding="utf-8") as f:
+            json.dump(cfg, f, indent=2, ensure_ascii=False)
+        cfg["last_backup_at"] = datetime.now().strftime("%d/%m/%Y %H:%M")
+        save_settings_store(cfg)
+
+    log_activity("settings", "Impostazioni di sistema aggiornate", "success")
+    return {"status": "success", "message": "Impostazioni salvate con successo.", "settings": _sanitize_settings_for_client(cfg)}
+
+
+@app.post("/api/settings/password")
+def change_settings_password(req: ChangePasswordRequest):
+    """Cambia la password salvata in settings.json (o verifica la password di sistema)."""
+    if not req.new_password or len(req.new_password) < 6:
+        raise HTTPException(status_code=400, detail="La nuova password deve avere almeno 6 caratteri.")
+
+    cfg = load_settings_store()
+    prof = cfg.get("profile") or {}
+    current_hash = prof.get("password_hash") or _hash_password(PASSWORD)
+
+    valid_current = (
+        _hash_password(req.current_password) == current_hash
+        or req.current_password == PASSWORD
+    )
+    if not valid_current:
+        raise HTTPException(status_code=400, detail="Password attuale non corretta.")
+
+    prof["password_hash"] = _hash_password(req.new_password)
+    cfg["profile"] = prof
+    save_settings_store(cfg)
+    log_activity("settings", "Password account aggiornata", "success")
+    return {"status": "success", "message": "Password aggiornata correttamente."}
+
+
+@app.post("/api/settings/integrations/update")
+def update_single_integration(req: UpdateIntegrationRequest):
+    """Aggiorna connessione, endpoint o API key di una singola integrazione."""
+    cfg = load_settings_store()
+    for integ in cfg.get("integrations") or []:
+        if integ.get("id") == req.id:
+            integ["connected"] = bool(req.connected)
+            if req.endpoint is not None:
+                integ["endpoint"] = req.endpoint.strip()
+            if req.api_key and req.api_key.strip():
+                integ["api_key"] = req.api_key.strip()
+            save_settings_store(cfg)
+            log_activity("settings", f"Integrazione {integ.get('name')} aggiornata", "info")
+            return {"status": "success", "message": f"Integrazione '{integ.get('name')}' salvata.", "settings": _sanitize_settings_for_client(cfg)}
+    raise HTTPException(status_code=404, detail="Integrazione non trovata.")
+
+
+@app.post("/api/settings/backup-now")
+def backup_settings_now():
+    """Crea uno snapshot immediato di impostazioni e file JSON principali."""
+    os.makedirs(SETTINGS_BACKUP_DIR, exist_ok=True)
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+    bundle = {
+        "exported_at": datetime.now().isoformat(),
+        "settings": load_settings_store(),
+        "projects": load_json_list(PROJECTS_FILE, []),
+        "services": load_json_list(SERVICES_FILE, []),
+        "knowledge": load_json_list(KNOWLEDGE_FILE, []),
+        "users_access": load_users_store(),
+    }
+    filename = f"dnahub_config_backup_{ts}.json"
+    filepath = os.path.join(SETTINGS_BACKUP_DIR, filename)
+    with open(filepath, "w", encoding="utf-8") as f:
+        json.dump(bundle, f, indent=2, ensure_ascii=False)
+
+    cfg = load_settings_store()
+    cfg["last_backup_at"] = datetime.now().strftime("%d/%m/%Y %H:%M")
+    save_settings_store(cfg)
+    log_activity("backup", f"Backup configurazione creato – {filename}", "success")
+    return {"status": "success", "message": f"Backup salvato: {filename}", "filename": filename}
+
+
+@app.post("/api/settings/reset")
+def reset_settings_default():
+    """Ripristina settings.json ai valori predefiniti."""
+    fresh = _default_settings()
+    save_settings_store(fresh)
+    log_activity("settings", "Impostazioni ripristinate ai valori predefiniti", "warning")
+    return {"status": "success", "message": "Impostazioni ripristinate.", "settings": _sanitize_settings_for_client(fresh)}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    # --- LOGIN ---
+USERNAME = "admin"
+PASSWORD = "DnaHub2026#Aruba"
+
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+@app.post("/api/login")
+async def login(req: LoginRequest):
+    """Autentica l'utente amministratore e restituisce il token di sessione."""
+    if req.username == USERNAME and req.password == PASSWORD:
+        return {"status": "success", "token": "logged_in_secret_token", "message": "Login effettuato."}
+    raise HTTPException(status_code=401, detail="Credenziali non valide.")
+
+
+@app.get("/api/check-auth")
+async def check_auth(request: Request):
+    """Verifica la validità del bearer token inviato nell'header Authorization."""
+    auth_header = request.headers.get("Authorization")
+    if auth_header == "Bearer logged_in_secret_token":
+        return {"authenticated": True}
+    return {"authenticated": False}

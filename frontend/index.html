@@ -974,6 +974,357 @@
             </div>
             <!-- FINE VISTA DNA KNOWLEDGE -->
 
+<!-- ========================================== -->
+<!-- VISTA UTENTI E ACCESSI                     -->
+<!-- ========================================== -->
+            <div id="view-users" class="hidden p-6 space-y-6">
+
+                <!-- 4 Card KPI superiori -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                    <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-blue-500/15 border border-blue-500/25 text-blue-400 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-users text-xl"></i>
+                        </div>
+                        <div>
+                            <div class="text-[11px] text-slate-400">Utenti Totali</div>
+                            <div id="ua-kpi-total" class="text-2xl font-bold text-white leading-tight">0</div>
+                            <div id="ua-kpi-new" class="text-[11px] text-emerald-400 font-medium mt-0.5">+2 questo mese</div>
+                        </div>
+                    </div>
+
+                    <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-400 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-user-check text-xl"></i>
+                        </div>
+                        <div>
+                            <div class="text-[11px] text-slate-400">Utenti Attivi</div>
+                            <div id="ua-kpi-active" class="text-2xl font-bold text-white leading-tight">0</div>
+                            <div id="ua-kpi-active-pct" class="text-[11px] text-slate-400 mt-0.5">0% del totale</div>
+                        </div>
+                    </div>
+
+                    <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-indigo-500/15 border border-indigo-500/25 text-indigo-400 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-shield-halved text-xl"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-[11px] text-slate-400">Ruoli Configurati</div>
+                            <div id="ua-kpi-roles" class="text-2xl font-bold text-white leading-tight">4</div>
+                            <div id="ua-kpi-roles-list" class="text-[11px] text-slate-400 truncate mt-0.5">Super Admin, Admin, Collaboratore, Cliente</div>
+                        </div>
+                    </div>
+
+                    <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-sky-500/15 border border-sky-500/25 text-sky-400 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-desktop text-xl"></i>
+                        </div>
+                        <div class="flex-1 flex items-center justify-between gap-2">
+                            <div>
+                                <div class="text-[11px] text-slate-400">Sessioni Attive</div>
+                                <div id="ua-kpi-sessions" class="text-2xl font-bold text-white leading-tight">0</div>
+                            </div>
+                            <button type="button" onclick="openSessionsTabForSelected()"
+                                class="bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] text-slate-200 text-xs px-3 py-1.5 rounded-lg transition-colors shrink-0">
+                                Vedi sessioni
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Barra tab principali + pulsante Nuovo Utente -->
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#2a2e3f]">
+                    <div id="ua-main-tabs" class="flex gap-2 overflow-x-auto">
+                        <button type="button" data-uatab="Utenti" onclick="selectUsersMainTab('Utenti', this)"
+                            class="ua-main-tab px-4 py-2.5 text-xs font-medium text-blue-400 border-b-2 border-blue-500 whitespace-nowrap flex items-center gap-2">
+                            <i class="fa-solid fa-users"></i> Utenti
+                        </button>
+                        <button type="button" data-uatab="Ruoli" onclick="selectUsersMainTab('Ruoli', this)"
+                            class="ua-main-tab px-4 py-2.5 text-xs font-medium text-slate-400 hover:text-slate-200 border-b-2 border-transparent whitespace-nowrap flex items-center gap-2">
+                            <i class="fa-solid fa-shield-halved"></i> Ruoli
+                        </button>
+                        <button type="button" data-uatab="Permessi Modulari" onclick="selectUsersMainTab('Permessi Modulari', this)"
+                            class="ua-main-tab px-4 py-2.5 text-xs font-medium text-slate-400 hover:text-slate-200 border-b-2 border-transparent whitespace-nowrap flex items-center gap-2">
+                            <i class="fa-solid fa-sliders"></i> Permessi Modulari
+                        </button>
+                        <button type="button" data-uatab="Accessi e Log" onclick="selectUsersMainTab('Accessi e Log', this)"
+                            class="ua-main-tab px-4 py-2.5 text-xs font-medium text-slate-400 hover:text-slate-200 border-b-2 border-transparent whitespace-nowrap flex items-center gap-2">
+                            <i class="fa-solid fa-clock-rotate-left"></i> Accessi e Log
+                        </button>
+                        <button type="button" data-uatab="Inviti" onclick="selectUsersMainTab('Inviti', this)"
+                            class="ua-main-tab px-4 py-2.5 text-xs font-medium text-slate-400 hover:text-slate-200 border-b-2 border-transparent whitespace-nowrap flex items-center gap-2">
+                            <i class="fa-regular fa-envelope"></i> Inviti
+                        </button>
+                    </div>
+
+                    <button type="button" onclick="openUserModal()"
+                        class="mb-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium px-3.5 py-2 rounded-lg flex items-center gap-2 transition-colors shrink-0">
+                        <i class="fa-solid fa-user-plus text-xs"></i> Nuovo Utente
+                    </button>
+                </div>
+
+                <!-- Contenuto tab secondari (Ruoli / Accessi e Log / Inviti) -->
+                <div id="ua-secondary-panel" class="hidden bg-[#181b26] border border-[#2a2e3f] rounded-xl p-5 space-y-4">
+                    <!-- Popolato da app.js -->
+                </div>
+
+                <!-- Griglia principale (sinistra Elenco Utenti + destra Dettaglio Utente) -->
+                <div id="ua-users-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+                    <!-- Colonna sinistra: Elenco Utenti -->
+                    <div class="lg:col-span-5 bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4 space-y-4">
+                        <div class="flex items-center gap-2">
+                            <div class="relative flex-1">
+                                <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-500 text-xs"></i>
+                                <input id="ua-search-input" type="text" oninput="loadUsersAccessView()"
+                                    placeholder="Cerca utente..."
+                                    class="w-full bg-[#0f111a] border border-[#2a2e3f] text-xs text-white pl-8 pr-3 py-2 rounded-lg outline-none focus:border-blue-500">
+                            </div>
+                            <button type="button" onclick="toggleUaFilterBar()" title="Filtra per ruolo o stato"
+                                class="w-9 h-9 rounded-lg bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] text-slate-300 flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-filter text-xs"></i>
+                            </button>
+                        </div>
+
+                        <div id="ua-filter-bar" class="hidden grid-cols-2 gap-2 text-xs">
+                            <select id="ua-filter-role" onchange="loadUsersAccessView()"
+                                class="bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-2.5 py-1.5 text-white outline-none focus:border-blue-500">
+                                <option value="Tutti i ruoli">Tutti i ruoli</option>
+                                <option value="Super Admin">Super Admin</option>
+                                <option value="Admin">Admin</option>
+                                <option value="Collaboratore">Collaboratore</option>
+                                <option value="Cliente">Cliente</option>
+                            </select>
+                            <select id="ua-filter-status" onchange="loadUsersAccessView()"
+                                class="bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-2.5 py-1.5 text-white outline-none focus:border-blue-500">
+                                <option value="Tutti gli stati">Tutti gli stati</option>
+                                <option value="Attivo">Attivo</option>
+                                <option value="Sospeso">Sospeso</option>
+                            </select>
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs">
+                                <thead class="text-slate-400 border-b border-[#2a2e3f]">
+                                    <tr>
+                                        <th class="py-2.5 px-2 font-medium">Utente</th>
+                                        <th class="py-2.5 px-2 font-medium">Ruolo</th>
+                                        <th class="py-2.5 px-2 font-medium">Stato</th>
+                                        <th class="py-2.5 px-1 font-medium w-7"></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="ua-users-tbody" class="divide-y divide-[#2a2e3f]/50">
+                                    <!-- Popolato da app.js -->
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Footer paginazione -->
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#2a2e3f]/60 text-xs text-slate-400">
+                            <div class="flex items-center gap-2">
+                                <span>Mostra</span>
+                                <select id="ua-page-size" onchange="uaPage=1; renderUsersAccessListsAndDetail()"
+                                    class="bg-[#0f111a] border border-[#2a2e3f] rounded px-2 py-1 text-white text-xs outline-none">
+                                    <option value="10" selected>10</option>
+                                    <option value="6">6</option>
+                                    <option value="20">20</option>
+                                </select>
+                            </div>
+                            <span id="ua-pagination-label" class="text-[11px]">Risultati: 0–0 di 0</span>
+                            <div id="ua-pagination-buttons" class="flex items-center gap-1"></div>
+                        </div>
+                    </div>
+
+                    <!-- Colonna destra: Dettaglio Utente -->
+                    <div id="ua-detail-panel" class="lg:col-span-7 bg-[#181b26] border border-[#2a2e3f] rounded-xl p-5 space-y-5">
+                        <!-- Popolato da app.js -->
+                    </div>
+
+                </div>
+            </div>
+            <!-- FINE VISTA UTENTI E ACCESSI -->
+
+<!-- ========================================== -->
+<!-- VISTA IMPOSTAZIONI                         -->
+<!-- ========================================== -->
+<div id="view-settings" class="hidden p-6 space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+            <h2 class="text-2xl font-bold text-white flex items-center gap-2.5">
+                <i class="fa-solid fa-gear text-blue-400"></i> Impostazioni
+            </h2>
+            <p class="text-slate-400 text-xs">Configura DNA Hub, integrazioni, sicurezza e preferenze di sistema.</p>
+        </div>
+    </div>
+
+    <!-- 5 KPI SUPERIORI -->
+    <div id="settings-kpis" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4"></div>
+
+    <!-- TAB PRINCIPALI -->
+    <div class="flex flex-wrap items-center gap-2 border-b border-[#2a2e3f] pb-3" id="settings-main-tabs"></div>
+
+    <!-- CONTENUTO DINAMICO DEL TAB ATTIVO -->
+    <div id="settings-tab-content" class="space-y-6"></div>
+
+    <!-- BARRA AZIONI IN BASSO -->
+    <div class="sticky bottom-3 z-20 flex items-center justify-end gap-3 rounded-xl border border-[#2a2e3f] bg-[#181b26]/95 backdrop-blur px-4 py-3 shadow-xl">
+        <button type="button" id="btn-settings-cancel"
+            class="px-4 py-2 rounded-lg border border-[#2a2e3f] bg-[#1f2333] text-slate-200 hover:bg-[#2a2e3f] text-xs font-medium transition">
+            Annulla
+        </button>
+        <button type="button" id="btn-settings-save"
+            class="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition shadow-lg shadow-blue-600/20">
+            <i class="fa-solid fa-floppy-disk"></i>
+            <span>Salva modifiche</span>
+        </button>
+    </div>
+</div>
+<!-- FINE VISTA IMPOSTAZIONI -->
+
+<!-- MODALE CONFIGURA INTEGRAZIONE -->
+<div id="modal-integration" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-xl border border-[#2a2e3f] bg-[#181b26] p-6 shadow-2xl space-y-4 text-slate-200">
+        <div class="flex items-center justify-between border-b border-[#2a2e3f] pb-3">
+            <h3 id="modal-int-title" class="text-base font-bold text-white">Configura Integrazione</h3>
+            <button type="button" onclick="closeIntegrationModal()" class="text-slate-400 hover:text-white text-lg">&times;</button>
+        </div>
+        <p id="modal-int-subtitle" class="text-xs text-slate-400"></p>
+
+        <label class="flex items-center justify-between rounded-xl border border-[#2a2e3f] bg-[#0f111a] px-4 py-3 cursor-pointer">
+            <span class="text-xs font-medium text-slate-200">Stato connessione</span>
+            <input id="modal-int-connected" type="checkbox" class="h-4 w-4 accent-blue-600 rounded">
+        </label>
+
+        <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">API Key / Token (opzionale)</label>
+            <input id="modal-int-apikey" type="password" placeholder="Lascia vuoto per mantenere quella salvata..."
+                class="w-full rounded-lg border border-[#2a2e3f] bg-[#0f111a] px-3 py-2 text-xs text-white focus:border-blue-500 focus:outline-none">
+        </div>
+
+        <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">Endpoint / URL Base (opzionale)</label>
+            <input id="modal-int-endpoint" type="text" placeholder="https://..."
+                class="w-full rounded-lg border border-[#2a2e3f] bg-[#0f111a] px-3 py-2 text-xs text-white focus:border-blue-500 focus:outline-none">
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-[#2a2e3f]">
+            <button type="button" onclick="closeIntegrationModal()"
+                class="px-4 py-2 rounded-lg bg-[#1f2333] hover:bg-[#2a2e3f] text-xs text-slate-300">Chiudi</button>
+            <button type="button" onclick="saveIntegrationModal()"
+                class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-medium text-white">Salva integrazione</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODALE CAMBIO PASSWORD -->
+<div id="modal-change-password" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-xl border border-[#2a2e3f] bg-[#181b26] p-6 shadow-2xl space-y-4 text-slate-200">
+        <div class="flex items-center justify-between border-b border-[#2a2e3f] pb-3">
+            <h3 class="text-base font-bold text-white">Cambia password</h3>
+            <button type="button" onclick="closePasswordModal()" class="text-slate-400 hover:text-white text-lg">&times;</button>
+        </div>
+
+        <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">Password attuale</label>
+            <input id="pwd-current" type="password"
+                class="w-full rounded-lg border border-[#2a2e3f] bg-[#0f111a] px-3 py-2 text-xs text-white focus:border-blue-500 focus:outline-none">
+        </div>
+
+        <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">Nuova password (min. 6 caratteri)</label>
+            <input id="pwd-new" type="password"
+                class="w-full rounded-lg border border-[#2a2e3f] bg-[#0f111a] px-3 py-2 text-xs text-white focus:border-blue-500 focus:outline-none">
+        </div>
+
+        <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-300">Conferma nuova password</label>
+            <input id="pwd-confirm" type="password"
+                class="w-full rounded-lg border border-[#2a2e3f] bg-[#0f111a] px-3 py-2 text-xs text-white focus:border-blue-500 focus:outline-none">
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-[#2a2e3f]">
+            <button type="button" onclick="closePasswordModal()"
+                class="px-4 py-2 rounded-lg bg-[#1f2333] hover:bg-[#2a2e3f] text-xs text-slate-300">Annulla</button>
+            <button type="button" onclick="submitPasswordChange()"
+                class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-medium text-white">Aggiorna password</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODALE CREA / MODIFICA UTENTE -->
+<div id="user-access-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+    <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl w-full max-w-lg p-6 shadow-2xl text-slate-200 space-y-4">
+        <div class="flex items-center justify-between border-b border-[#2a2e3f] pb-3">
+            <h3 id="ua-modal-title" class="text-base font-bold text-white flex items-center gap-2">
+                <i class="fa-solid fa-user-plus text-blue-400"></i> Nuovo Utente
+            </h3>
+            <button type="button" onclick="closeUserModal()" class="text-slate-400 hover:text-white text-lg">&times;</button>
+        </div>
+
+        <form id="ua-user-form" onsubmit="submitUserForm(event)" class="space-y-3 text-xs">
+            <input type="hidden" id="ua-edit-id">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-slate-400 mb-1">Nome e Cognome</label>
+                    <input id="ua-form-name" type="text" required placeholder="es. Elena Conti"
+                        class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-slate-400 mb-1">Email</label>
+                    <input id="ua-form-email" type="email" required placeholder="es. elena@dnainformatica.com"
+                        class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white outline-none focus:border-blue-500">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-slate-400 mb-1">Ruolo</label>
+                    <select id="ua-form-role"
+                        class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white outline-none focus:border-blue-500">
+                        <option value="Super Admin">Super Admin</option>
+                        <option value="Admin">Admin</option>
+                        <option value="Collaboratore" selected>Collaboratore</option>
+                        <option value="Cliente">Cliente</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-slate-400 mb-1">Stato</label>
+                    <select id="ua-form-status"
+                        class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white outline-none focus:border-blue-500">
+                        <option value="Attivo">Attivo</option>
+                        <option value="Sospeso">Sospeso</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-slate-400 mb-1">Reparto / Progetto</label>
+                    <input id="ua-form-department" type="text" placeholder="es. Sviluppo Web"
+                        class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-slate-400 mb-1">Telefono</label>
+                    <input id="ua-form-phone" type="text" placeholder="es. +39 333 000 0000"
+                        class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white outline-none focus:border-blue-500">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-slate-400 mb-1">Note</label>
+                <input id="ua-form-notes" type="text" placeholder="Note sull'account..."
+                    class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white outline-none focus:border-blue-500">
+            </div>
+
+            <div class="flex justify-end gap-2 pt-3 border-t border-[#2a2e3f]">
+                <button type="button" onclick="closeUserModal()"
+                    class="px-4 py-2 rounded-lg bg-[#1f2333] hover:bg-[#2a2e3f] text-slate-300">Annulla</button>
+                <button type="submit"
+                    class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium">Salva Utente</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <!-- MODALE CREA / MODIFICA CONTENUTO KNOWLEDGE -->
 <div id="knowledge-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
     <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl w-full max-w-2xl p-6 shadow-2xl text-slate-200 max-h-[90vh] overflow-y-auto">
@@ -1348,6 +1699,21 @@
 </div>
 
 <script>
+function showMainSection(sectionId) {
+    ['view-dashboard', 'view-projects', 'view-vps', 'view-backup', 'view-services', 'view-knowledge', 'view-users', 'view-settings'].forEach(id => {
+        document.getElementById(id)?.classList.add('hidden');
+    });
+    const target = document.getElementById(sectionId);
+    if (target) {
+        target.classList.remove('hidden');
+    }
+    if (typeof normalizeHeaderLayout === 'function') {
+        normalizeHeaderLayout();
+    }
+}
+</script>
+
+<script>
 document.addEventListener('DOMContentLoaded', () => {
   const box = document.getElementById('view-projects');
   if (!box) return;
@@ -1402,48 +1768,6 @@ document.addEventListener('DOMContentLoaded', () => {
     <script src="js/filemanager.js"></script>
     <script src="js/app.js"></script>
 
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            setTimeout(() => {
-                const navDashboard = document.getElementById('nav-dashboard');
-                const navVps = document.getElementById('nav-vps');
-                const navServices = document.getElementById('nav-services') || document.querySelector('#sidebar-container a[href*="services"], #sidebar-container a[onclick*="services"]');
-
-                function updateActiveMenu(activeElement) {
-                    if (!activeElement) return;
-                    document.querySelectorAll('#sidebar-container a').forEach(el => {
-                        el.classList.remove('bg-blue-600', 'text-white');
-                        el.classList.add('text-slate-400', 'hover:bg-[#1f2333]');
-                    });
-                    activeElement.classList.remove('text-slate-400', 'hover:bg-[#1f2333]');
-                    activeElement.classList.add('bg-blue-600', 'text-white');
-                }
-
-                if (navDashboard) navDashboard.addEventListener('click', (e) => {
-                    e.preventDefault();
-                    showMainSection('view-dashboard');
-                    updateActiveMenu(navDashboard);
-                    normalizeHeaderLayout();
-                });
-
-                if (navVps) navVps.addEventListener('click', (e) => {
-                    e.preventDefault();
-                    showMainSection('view-vps');
-                    updateActiveMenu(navVps);
-                    normalizeHeaderLayout();
-                });
-
-                if (navServices) navServices.addEventListener('click', async (e) => {
-                    e.preventDefault();
-                    showMainSection('view-services');
-                    updateActiveMenu(navServices);
-                    normalizeHeaderLayout();
-                    if (typeof loadServicesView === 'function') {
-                        await loadServicesView();
-                    }
-                });
-            }, 500);
-        });
-    </script>
+    
 </body>
 </html>
