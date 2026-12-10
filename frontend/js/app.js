@@ -827,7 +827,7 @@ async function loadServicesView() {
     await loadServicesActivities();
 }
 
-function selectServicesCategory(category, btnEl) {
+async function selectServicesCategory(category, btnEl) {
     activeServiceCategory = category;
     document.querySelectorAll('#services-category-tabs .srv-cat-tab').forEach(tab => {
         tab.classList.remove('text-blue-400', 'border-blue-500');
@@ -837,6 +837,17 @@ function selectServicesCategory(category, btnEl) {
         btnEl.classList.remove('text-slate-400', 'border-transparent');
         btnEl.classList.add('text-blue-400', 'border-blue-500');
     }
+
+    const sslPanel = document.getElementById('ssl-certificates-panel');
+    if (sslPanel) {
+        if (category === 'Certificati SSL') {
+            sslPanel.classList.remove('hidden');
+            await loadSslCertificates();
+        } else {
+            sslPanel.classList.add('hidden');
+        }
+    }
+
     renderServicesList();
 }
 
@@ -1328,4 +1339,158 @@ async function submitNewService(event) {
     renderServicesList();
     await renderServiceDetail();
     updateServicesSummary();
+}
+
+// --- GESTIONE CERTIFICATI SSL ---
+function openAddSslModal() {
+    document.getElementById('add-ssl-modal')?.classList.remove('hidden');
+}
+
+function closeAddSslModal() {
+    document.getElementById('add-ssl-modal')?.classList.add('hidden');
+    document.getElementById('add-ssl-form')?.reset();
+}
+
+async function loadSslCertificates() {
+    const tbody = document.getElementById('ssl-certs-tbody');
+    if (!tbody) return;
+
+    tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Caricamento certificati SSL...</td></tr>`;
+
+    try {
+        const res = await fetch('/api/services/ssl');
+        if (!res.ok) throw new Error('Errore caricamento SSL');
+        const data = await res.json();
+        const certs = Array.isArray(data.certificates) ? data.certificates : [];
+
+        if (!certs.length) {
+            tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-6 text-center text-slate-500">Nessun certificato trovato in /etc/letsencrypt/live.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = certs.map(c => {
+            const isOk = c.status === 'Attivo';
+            const isWarn = c.status === 'In Scadenza';
+            const badgeClass = isOk
+                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                : isWarn
+                    ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+                    : 'bg-red-500/15 text-red-400 border border-red-500/30';
+            const daysText = typeof c.days_left === 'number' ? ` (${c.days_left} gg)` : '';
+
+            return `
+                <tr class="hover:bg-[#1f2333]/50">
+                    <td class="px-4 py-3 font-medium text-white">${escapeHtml(c.domain)}</td>
+                    <td class="px-4 py-3 text-slate-300">${escapeHtml(c.issuer || "Let's Encrypt")}</td>
+                    <td class="px-4 py-3 text-slate-300">${escapeHtml(c.expiry || '-')}${escapeHtml(daysText)}</td>
+                    <td class="px-4 py-3">
+                        <span class="${badgeClass} text-[11px] px-2.5 py-0.5 rounded-full font-medium">${escapeHtml(c.status)}</span>
+                    </td>
+                    <td class="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
+                        <button type="button" onclick="deleteSslCertificate('${escapeHtml(c.domain)}', false)" title="Elimina file certificato"
+                            class="px-2.5 py-1 rounded bg-[#1f2333] hover:bg-red-500/20 border border-[#2a2e3f] text-red-400 text-[11px] transition-colors">
+                            <i class="fa-solid fa-trash"></i> Elimina
+                        </button>
+                        <button type="button" onclick="deleteSslCertificate('${escapeHtml(c.domain)}', true)" title="Revoca su Let's Encrypt ed elimina"
+                            class="px-2.5 py-1 rounded bg-[#1f2333] hover:bg-amber-500/20 border border-[#2a2e3f] text-amber-400 text-[11px] transition-colors">
+                            <i class="fa-solid fa-ban"></i> Revoca
+                        </button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-6 text-center text-red-400">Impossibile leggere i certificati SSL dal server.</td></tr>`;
+    }
+}
+
+async function submitNewSslCertificate(event) {
+    event.preventDefault();
+    const domain = document.getElementById('new-ssl-domain').value.trim();
+    const email = document.getElementById('new-ssl-email').value.trim();
+    const plugin = document.getElementById('new-ssl-plugin').value;
+    const submitBtn = document.getElementById('btn-submit-ssl');
+
+    const outBox = document.getElementById('ssl-certs-output');
+    if (outBox) {
+        outBox.classList.remove('hidden');
+        outBox.textContent = `Richiesta certificato SSL per ${domain} in corso (attendere qualche secondo)...`;
+    }
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+        const res = await fetch('/api/services/ssl/add', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ domain, email, plugin })
+        });
+        const data = await res.json();
+        if (outBox) {
+            outBox.textContent = data.output || data.message || '';
+        }
+        closeAddSslModal();
+        alert(data.status === 'success' ? `✅ ${data.message}` : `⚠️ ${data.message}`);
+        await loadSslCertificates();
+        await loadServicesActivities();
+    } catch (e) {
+        if (outBox) outBox.textContent = `Errore: ${e.message}`;
+        alert('❌ Errore durante la creazione del certificato SSL.');
+    } finally {
+        if (submitBtn) submitBtn.disabled = false;
+    }
+}
+
+async function deleteSslCertificate(certName, revoke) {
+    const msg = revoke
+        ? `Vuoi REVOCARE presso Let's Encrypt ed ELIMINARE il certificato "${certName}"?\n\nAttenzione: verifica prima che Nginx non usi più questo certificato.`
+        : `Vuoi ELIMINARE dal server il certificato "${certName}"?\n\nAttenzione: se Nginx punta ancora a questo file, ricarica/aggiorna la config di Nginx.`;
+    if (!confirm(msg)) return;
+
+    const outBox = document.getElementById('ssl-certs-output');
+    if (outBox) {
+        outBox.classList.remove('hidden');
+        outBox.textContent = `${revoke ? 'Revoca ed eliminazione' : 'Eliminazione'} certificato ${certName} in corso...`;
+    }
+
+    try {
+        const res = await fetch('/api/services/ssl/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ cert_name: certName, revoke })
+        });
+        const data = await res.json();
+        if (outBox) {
+            outBox.textContent = data.output || data.message || '';
+        }
+        alert(data.status === 'success' ? `✅ ${data.message}` : `⚠️ ${data.message}`);
+        await loadSslCertificates();
+        await loadServicesActivities();
+    } catch (e) {
+        if (outBox) outBox.textContent = `Errore: ${e.message}`;
+        alert('❌ Errore durante la rimozione del certificato SSL.');
+    }
+}
+
+async function renewSslCertificates() {
+    if (!confirm('Vuoi lanciare il controllo/rinnovo di tutti i certificati SSL (certbot renew)?')) return;
+
+    const outBox = document.getElementById('ssl-certs-output');
+    if (outBox) {
+        outBox.classList.remove('hidden');
+        outBox.textContent = 'Esecuzione certbot renew in corso...';
+    }
+
+    try {
+        const res = await fetch('/api/services/ssl/renew', { method: 'POST' });
+        const data = await res.json();
+        if (outBox) {
+            outBox.textContent = data.output || data.message || 'Operazione completata.';
+        }
+        alert(data.status === 'success' ? `✅ ${data.message}` : `⚠️ ${data.message}`);
+        await loadSslCertificates();
+        await loadServicesActivities();
+    } catch (e) {
+        if (outBox) outBox.textContent = `Errore: ${e.message}`;
+        alert('❌ Errore durante il rinnovo dei certificati SSL.');
+    }
 }

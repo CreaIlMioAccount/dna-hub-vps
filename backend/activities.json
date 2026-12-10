@@ -1,5 +1,29 @@
 [
   {
+    "id": "20261210160107142321",
+    "type": "service",
+    "title": "Certificato SSL loading.dnainformatica.com eliminato",
+    "status": "success",
+    "date": "10/12/2026",
+    "time": "16:01"
+  },
+  {
+    "id": "20261210160058862089",
+    "type": "service",
+    "title": "Certificato SSL lapompeiana2.dnainformatica.com eliminato",
+    "status": "success",
+    "date": "10/12/2026",
+    "time": "16:00"
+  },
+  {
+    "id": "20261210160043133347",
+    "type": "service",
+    "title": "Certificato SSL dashboard.dnainformatica.com eliminato",
+    "status": "success",
+    "date": "10/12/2026",
+    "time": "16:00"
+  },
+  {
     "id": "20261210122016905768",
     "type": "backup",
     "title": "Backup eseguito – La Pompeiana 2",

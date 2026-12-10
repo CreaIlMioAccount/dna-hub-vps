@@ -972,3 +972,147 @@ def save_service_config(req: ServiceConfigSaveRequest):
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+# --- GESTIONE CERTIFICATI SSL ---
+class AddSslRequest(BaseModel):
+    domain: str
+    email: str = ""
+    plugin: str = "nginx"  # "nginx" oppure "certonly"
+
+
+class DeleteSslRequest(BaseModel):
+    cert_name: str
+    revoke: bool = False
+
+
+def _is_valid_domain_or_cert_name(value: str) -> bool:
+    return bool(re.match(r"^[a-zA-Z0-9.-]+$", value)) and ".." not in value
+
+
+@app.get("/api/services/ssl")
+def list_ssl_certificates():
+    live_dir = "/etc/letsencrypt/live"
+    certs = []
+
+    if os.path.isdir(live_dir):
+        for entry in sorted(os.listdir(live_dir)):
+            cert_file = os.path.join(live_dir, entry, "fullchain.pem")
+            if not os.path.isfile(cert_file):
+                continue
+
+            expiry_str = "Sconosciuta"
+            days_left = None
+            status = "Attivo"
+            try:
+                res = subprocess.run(
+                    ["sudo", "openssl", "x509", "-in", cert_file, "-enddate", "-noout"],
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                )
+                if res.returncode == 0 and "notAfter=" in res.stdout:
+                    raw_date = res.stdout.strip().split("notAfter=", 1)[1]
+                    dt = datetime.strptime(raw_date, "%b %d %H:%M:%S %Y %Z")
+                    expiry_str = dt.strftime("%d/%m/%Y")
+                    days_left = (dt - datetime.now()).days
+                    if days_left < 0:
+                        status = "Scaduto"
+                    elif days_left <= 15:
+                        status = "In Scadenza"
+                    else:
+                        status = "Attivo"
+            except Exception:
+                pass
+
+            certs.append({
+                "domain": entry,
+                "issuer": "Let's Encrypt",
+                "expiry": expiry_str,
+                "days_left": days_left,
+                "status": status,
+                "path": cert_file,
+            })
+
+    return {"certificates": certs}
+
+
+@app.post("/api/services/ssl/renew")
+def renew_ssl_certificates():
+    try:
+        res = subprocess.run(
+            ["sudo", "certbot", "renew", "--non-interactive"],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        output = (res.stdout or "") + ("\n" + res.stderr if res.stderr else "")
+        if res.returncode == 0:
+            log_activity("service", "Rinnovo certificati SSL (certbot renew) eseguito", "success")
+            return {"status": "success", "message": "Controllo/rinnovo SSL completato.", "output": output.strip()}
+        log_activity("service", "Errore durante il rinnovo certificati SSL", "warning")
+        return {"status": "error", "message": res.stderr.strip() or "Errore certbot renew.", "output": output.strip()}
+    except Exception as e:
+        return {"status": "error", "message": str(e), "output": ""}
+
+
+@app.post("/api/services/ssl/add")
+def add_ssl_certificate(req: AddSslRequest):
+    domain = req.domain.strip().lower()
+    if not domain or not _is_valid_domain_or_cert_name(domain):
+        return {"status": "error", "message": "Dominio non valido.", "output": ""}
+
+    cmd = ["sudo", "certbot"]
+    if req.plugin == "certonly":
+        cmd += ["certonly", "--nginx", "-d", domain, "--non-interactive", "--agree-tos"]
+    else:
+        cmd += ["--nginx", "-d", domain, "--non-interactive", "--agree-tos", "--redirect"]
+
+    if req.email.strip():
+        cmd += ["-m", req.email.strip()]
+    else:
+        cmd += ["--register-unsafely-without-email"]
+
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        output = (res.stdout or "") + ("\n" + res.stderr if res.stderr else "")
+        if res.returncode == 0:
+            log_activity("service", f"Certificato SSL rilasciato per {domain}", "success")
+            return {"status": "success", "message": f"Certificato SSL creato per {domain}.", "output": output.strip()}
+        log_activity("service", f"Errore creazione SSL per {domain}", "warning")
+        return {"status": "error", "message": res.stderr.strip() or "Errore durante il rilascio Certbot.", "output": output.strip()}
+    except Exception as e:
+        return {"status": "error", "message": str(e), "output": ""}
+
+
+@app.post("/api/services/ssl/delete")
+def delete_ssl_certificate(req: DeleteSslRequest):
+    cert_name = req.cert_name.strip()
+    if not cert_name or not _is_valid_domain_or_cert_name(cert_name):
+        return {"status": "error", "message": "Nome certificato non valido.", "output": ""}
+
+    if req.revoke:
+        cmd = [
+            "sudo", "certbot", "revoke",
+            "--cert-name", cert_name,
+            "--delete-after-revoke",
+            "--non-interactive",
+        ]
+    else:
+        cmd = [
+            "sudo", "certbot", "delete",
+            "--cert-name", cert_name,
+            "--non-interactive",
+        ]
+
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        output = (res.stdout or "") + ("\n" + res.stderr if res.stderr else "")
+        if res.returncode == 0:
+            action_label = "revocato ed eliminato" if req.revoke else "eliminato"
+            log_activity("service", f"Certificato SSL {cert_name} {action_label}", "success")
+            return {"status": "success", "message": f"Certificato {cert_name} {action_label}.", "output": output.strip()}
+        log_activity("service", f"Errore eliminazione SSL {cert_name}", "warning")
+        return {"status": "error", "message": res.stderr.strip() or "Errore durante l'eliminazione.", "output": output.strip()}
+    except Exception as e:
+        return {"status": "error", "message": str(e), "output": ""}
