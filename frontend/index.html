@@ -11,7 +11,6 @@
                 return;
             }
 
-            // Verifica con il backend
             const response = await fetch('/api/check-auth', {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
@@ -52,7 +51,6 @@
             
             <!-- VISTA DASHBOARD (Nascosta all'avvio) -->
             <div id="view-dashboard" class="hidden p-6 space-y-6">
-                <!-- Intestazione -->
                 <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-8 text-center relative overflow-hidden">
                     <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-500 via-purple-500 to-red-500"></div>
                     <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-blue-500/20 text-blue-400 mb-4">
@@ -62,7 +60,6 @@
                     <p class="text-slate-400 max-w-lg mx-auto">Questa è la tua Dashboard. Da qui potrai avere una panoramica completa dello stato del tuo server, dei tuoi progetti e delle tue risorse.</p>
                 </div>
 
-                <!-- Card di Riepilogo -->
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-6 flex items-center justify-between">
                         <div>
@@ -96,15 +93,11 @@
                 </div>
             </div>
 
-
-
-
 <!-- ========================================== -->
 <!-- VISTA PROGETTI (Layout Completo)           -->
 <!-- ========================================== -->
 <div id="view-projects" class="hidden p-6 space-y-6">
     
-    <!-- Intestazione -->
     <div class="flex justify-between items-center mb-2">
         <div>
             <h2 class="text-2xl font-bold text-white">Progetti</h2>
@@ -112,7 +105,6 @@
         </div>
     </div>
 
-    <!-- Statistiche -->
     <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
         <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4 flex items-center gap-4">
             <i class="fa-solid fa-layer-group text-blue-400 text-2xl"></i>
@@ -136,7 +128,6 @@
         </div>
     </div>
 
-    <!-- Tab di Navigazione -->
     <div class="flex gap-4 border-b border-[#2a2e3f] pb-2">
         <button class="text-blue-400 border-b-2 border-blue-500 pb-2 text-xs font-medium flex items-center gap-2"><i class="fa-solid fa-list"></i> Elenco Progetti</button>
         <button class="text-slate-400 hover:text-slate-200 pb-2 text-xs font-medium flex items-center gap-2"><i class="fa-solid fa-clock"></i> Timeline Attività</button>
@@ -144,12 +135,9 @@
         <button class="text-slate-400 hover:text-slate-200 pb-2 text-xs font-medium flex items-center gap-2"><i class="fa-solid fa-book"></i> Documentazione</button>
     </div>
 
-    <!-- Contenuto Principale: Due Colonne -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         
-        <!-- Colonna Sinistra: Lista Progetti -->
         <div class="lg:col-span-2 space-y-4">
-            <!-- Barra Strumenti -->
             <div class="flex flex-wrap gap-2 items-center justify-between">
                 <div class="flex gap-2">
                   <button onclick="openProjectModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg text-xs flex items-center gap-2">
@@ -171,7 +159,6 @@
                 </div>
             </div>
 
-            <!-- Tabella Progetti -->
             <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl overflow-hidden">
                 <table class="w-full text-left text-xs">
                     <thead class="text-slate-500 bg-black/20">
@@ -192,7 +179,6 @@
             </div>
         </div>
 
-        <!-- Colonna Destra: Dettaglio Progetto -->
         <div class="lg:col-span-1">
             <div id="project-detail" class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-5 space-y-4 sticky top-6">
                 <div class="text-center text-slate-500 py-10">
@@ -204,15 +190,26 @@
 
     </div>
 
-    <!-- Sezione Inferiore: Azioni Rapide e Attività -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
         <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4">
             <h3 class="text-xs font-semibold text-white flex items-center gap-2 mb-4"><i class="fa-solid fa-bolt text-orange-400"></i> Azioni Rapide</h3>
             <div class="grid grid-cols-4 gap-2">
-                <button class="flex flex-col items-center justify-center gap-2 bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] rounded-lg p-2 text-slate-300 transition-colors"><i class="fa-solid fa-code text-slate-400"></i><span class="text-[9px] text-center">Nuovo Progetto</span></button>
-                <button class="flex flex-col items-center justify-center gap-2 bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] rounded-lg p-2 text-slate-300 transition-colors"><i class="fa-solid fa-cloud-arrow-up text-slate-400"></i><span class="text-[9px] text-center">Deploy</span></button>
-                <button class="flex flex-col items-center justify-center gap-2 bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] rounded-lg p-2 text-slate-300 transition-colors"><i class="fa-solid fa-database text-slate-400"></i><span class="text-[9px] text-center">Backup</span></button>
-                <button class="flex flex-col items-center justify-center gap-2 bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] rounded-lg p-2 text-slate-300 transition-colors"><i class="fa-solid fa-book text-slate-400"></i><span class="text-[9px] text-center">Documentazione</span></button>
+                <button onclick="openProjectModal()" class="flex flex-col items-center justify-center gap-2 bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] rounded-lg p-2 text-slate-300 transition-colors">
+                    <i class="fa-solid fa-code text-slate-400"></i>
+                    <span class="text-[9px] text-center">Nuovo Progetto</span>
+                </button>
+                <button onclick="deployProject()" class="flex flex-col items-center justify-center gap-2 bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] rounded-lg p-2 text-slate-300 transition-colors">
+                    <i class="fa-solid fa-cloud-arrow-up text-slate-400"></i>
+                    <span class="text-[9px] text-center">Deploy</span>
+                </button>
+                <button onclick="backupProject()" class="flex flex-col items-center justify-center gap-2 bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] rounded-lg p-2 text-slate-300 transition-colors">
+                    <i class="fa-solid fa-database text-slate-400"></i>
+                    <span class="text-[9px] text-center">Backup</span>
+                </button>
+                <button onclick="showDocumentation()" class="flex flex-col items-center justify-center gap-2 bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] rounded-lg p-2 text-slate-300 transition-colors">
+                    <i class="fa-solid fa-book text-slate-400"></i>
+                    <span class="text-[9px] text-center">Documentazione</span>
+                </button>
             </div>
         </div>
         <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4">
@@ -231,25 +228,10 @@
 </div>
 <!-- FINE VISTA PROGETTI -->
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
             <!-- ========================================== -->
             <!-- VISTA VPS MANAGER (Visibile all'avvio)     -->
             <!-- ========================================== -->
             <div id="view-vps" class="p-6 space-y-6">
-                <!-- 1. BARRA DI STATO VPS -->
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
                     <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4 flex items-center gap-4">
                         <i class="fa-solid fa-server text-slate-500 text-2xl"></i>
@@ -303,7 +285,6 @@
                     </div>
                 </div>
 
-                <!-- 2. TABS DI NAVIGAZIONE -->
                 <div class="flex gap-2 border-b border-[#2a2e3f] pb-px overflow-x-auto">
                     <button class="px-4 py-2 text-xs font-medium rounded-t-lg bg-blue-500/10 text-blue-400 border-b-2 border-blue-500 whitespace-nowrap">File Manager</button>
                     <button class="px-4 py-2 text-xs font-medium rounded-t-lg text-slate-400 hover:text-slate-200 hover:bg-[#1f2333] whitespace-nowrap">Terminale</button>
@@ -315,9 +296,7 @@
                     <button class="px-4 py-2 text-xs font-medium rounded-t-lg text-slate-400 hover:text-slate-200 hover:bg-[#1f2333] whitespace-nowrap">Impostazioni VPS</button>
                 </div>
 
-                <!-- 3. WORKSPACE (File Tree, File List, Editor & Terminale) -->
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-[500px]">
-                    <!-- File Tree (Colonna 1) -->
                     <div class="lg:col-span-3 bg-[#181b26] border border-[#2a2e3f] rounded-xl flex flex-col overflow-hidden">
                         <div class="px-4 py-3 border-b border-[#2a2e3f] flex justify-between items-center bg-black/20">
                             <span class="text-xs font-semibold text-white">/var/www</span>
@@ -328,7 +307,6 @@
                         </div>
                     </div>
 
-                    <!-- File List (Colonna 2) -->
                     <div class="lg:col-span-5 bg-[#181b26] border border-[#2a2e3f] rounded-xl flex flex-col overflow-hidden">
                         <div class="px-4 py-3 border-b border-[#2a2e3f] flex justify-between items-center bg-black/20">
                             <div class="text-xs text-slate-400 flex items-center gap-1">
@@ -344,18 +322,15 @@
     <button id="btn-new-folder" class="bg-blue-600 hover:bg-blue-700 text-white text-[11px] px-3 py-1.5 rounded flex items-center gap-1"><i class="fa-solid fa-plus"></i> Nuova</button>
     <button id="btn-new-file" class="bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] text-white text-[11px] px-3 py-1.5 rounded flex items-center gap-1"><i class="fa-regular fa-file"></i> Nuovo</button>
     
-    <!-- Pulsante Upload + Input nascosto -->
     <button id="btn-upload" class="bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] text-white text-[11px] px-3 py-1.5 rounded flex items-center gap-1"><i class="fa-solid fa-upload"></i> Upload</button>
     <input type="file" id="file-upload-input" class="hidden">
     
     <button id="btn-edit" class="bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] text-white text-[11px] px-3 py-1.5 rounded flex items-center gap-1"><i class="fa-solid fa-pen"></i> Modifica</button>
     <button id="btn-delete" class="bg-[#1f2333] hover:bg-red-500/20 border border-[#2a2e3f] text-red-400 text-[11px] px-3 py-1.5 rounded flex items-center gap-1"><i class="fa-solid fa-trash"></i> Elimina</button>
-    <!-- Pulsante Menu e Dropdown -->
 <div class="relative">
     <button id="btn-more" class="bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] text-white px-2 py-1.5 rounded">
         <i class="fa-solid fa-ellipsis"></i>
     </button>
-    <!-- Menu a tendina nascosto di default -->
     <div id="more-menu" class="hidden absolute right-0 mt-2 w-40 bg-[#1f2333] border border-[#2a2e3f] rounded-md shadow-xl py-1 z-50">
         <button id="menu-download" class="w-full text-left px-4 py-2 text-xs text-slate-300 hover:bg-[#2a2e3f] flex items-center gap-2">
             <i class="fa-solid fa-download text-blue-400"></i> Scarica
@@ -384,9 +359,7 @@
                         </div>
                     </div>
 
-                    <!-- Editor e Terminale (Colonna 3) -->
                     <div class="lg:col-span-4 flex flex-col gap-4">
-                        <!-- Editor -->
                         <div class="flex-1 bg-[#181b26] border border-[#2a2e3f] rounded-xl flex flex-col overflow-hidden">
                             <div class="px-4 py-2 border-b border-[#2a2e3f] flex justify-between items-center bg-black/20">
                                 <span class="text-xs font-semibold text-white flex items-center gap-2"><i class="fa-solid fa-pen-to-square"></i> Editor File: <span id="editor-filename">Nessun file</span></span>
@@ -400,7 +373,6 @@
                                 <button id="save-file-btn" class="px-3 py-1.5 text-xs text-white bg-blue-600 hover:bg-blue-700 rounded flex items-center gap-1"><i class="fa-solid fa-floppy-disk"></i> Salva</button>
                             </div>
                         </div>
-                        <!-- Terminale -->
                         <div class="h-48 bg-[#181b26] border border-[#2a2e3f] rounded-xl flex flex-col overflow-hidden">
                             <div class="px-4 py-2 border-b border-[#2a2e3f] flex justify-between items-center bg-black/20">
                                 <span class="text-xs font-semibold text-white flex items-center gap-2"><i class="fa-solid fa-terminal"></i> Terminale VPS</span>
@@ -422,16 +394,13 @@
                     </div>
                 </div>
 
-             <!-- 4. SEZIONE INFERIORE (Servizi, Risorse, Azioni) -->
 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-    <!-- Servizi -->
     <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4">
         <div class="flex justify-between items-center mb-4">
             <h3 class="text-xs font-semibold text-white flex items-center gap-2"><i class="fa-solid fa-circle-check text-green-500"></i> Servizi principali</h3>
             <a href="#" class="text-[10px] text-blue-400 hover:underline">Gestisci servizi &rarr;</a>
         </div>
         <div class="space-y-3">
-            <!-- Nginx -->
             <div class="flex justify-between items-center text-xs">
                 <div class="flex items-center gap-2 text-slate-300"><i class="fa-solid fa-server"></i> Nginx</div>
                 <div class="flex items-center gap-3">
@@ -442,8 +411,6 @@
                     </div>
                 </div>
             </div>
-            
-            <!-- Node.js -->
             <div class="flex justify-between items-center text-xs">
                 <div class="flex items-center gap-2 text-slate-300"><i class="fa-brands fa-node-js"></i> Node.js (dnahub)</div>
                 <div class="flex items-center gap-3">
@@ -454,8 +421,6 @@
                     </div>
                 </div>
             </div>
-            
-            <!-- PostgreSQL -->
             <div class="flex justify-between items-center text-xs">
                 <div class="flex items-center gap-2 text-slate-300"><i class="fa-solid fa-database"></i> PostgreSQL</div>
                 <div class="flex items-center gap-3">
@@ -468,8 +433,6 @@
             </div>
         </div>
     </div>
-    <!-- (Il resto della sezione inferiore - Risorse e Azioni Rapide - rimane invariato) -->
-                    <!-- Risorse -->
                     <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4">
                         <h3 class="text-xs font-semibold text-white flex items-center gap-2 mb-4"><i class="fa-solid fa-chart-pie text-blue-400"></i> Risorse (Real-time)</h3>
                         <div class="flex justify-around items-center h-[80px]">
@@ -487,7 +450,6 @@
                             </div>
                         </div>
                     </div>
-                  <!-- Azioni Rapide -->
 <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4">
     <h3 class="text-xs font-semibold text-white flex items-center gap-2 mb-4"><i class="fa-solid fa-bolt text-orange-400"></i> Azioni Rapide</h3>
     <div class="grid grid-cols-4 gap-2">
@@ -576,7 +538,6 @@
         </div>
         
         <form id="edit-project-form" class="space-y-4">
-            <!-- ID Nascosto per sapere quale progetto stiamo modificando -->
             <input type="hidden" id="edit-project-id">
             
             <div class="grid grid-cols-2 gap-4">
@@ -622,13 +583,91 @@
         </form>
     </div>
 </div>
+<!-- MODALE DOCUMENTAZIONE PROGETTO -->
+<div id="project-docs-modal" class="fixed inset-0 z-50 hidden bg-black/70 flex items-center justify-center p-4">
+  <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl w-full max-w-2xl p-6 text-slate-200 shadow-2xl">
+    <div class="flex items-center justify-between border-b border-[#2a2e3f] pb-3 mb-4">
+      <div>
+        <h3 id="docs-modal-title" class="text-base font-bold text-white">Documentazione Progetto</h3>
+        <p id="docs-modal-path" class="text-[11px] text-slate-400 truncate"></p>
+      </div>
+      <button type="button" onclick="closeDocsModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
+    </div>
+
+    <textarea id="docs-editor" rows="12"
+      class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-blue-500"></textarea>
+
+    <div class="flex justify-end gap-3 mt-4">
+      <button type="button" onclick="closeDocsModal()"
+        class="px-4 py-2 text-xs rounded-lg bg-[#1f2333] hover:bg-[#2a2e3f] text-slate-300">
+        Chiudi
+      </button>
+      <button type="button" onclick="saveProjectDocs()"
+        class="px-4 py-2 text-xs rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium">
+        Salva Documentazione
+      </button>
+    </div>
+  </div>
+</div>
+
+
+
+
+
+<!-- MODALE TUTTE LE ATTIVITÀ -->
+<div id="all-activities-modal" class="fixed inset-0 z-50 hidden bg-black/70 flex items-center justify-center p-4">
+  <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl w-full max-w-xl p-6 text-slate-200 shadow-2xl">
+    <div class="flex items-center justify-between border-b border-[#2a2e3f] pb-3 mb-4">
+      <h3 class="text-base font-bold text-white flex items-center gap-2">
+        <i class="fa-solid fa-clock-rotate-left text-blue-400"></i> Tutte le Attività
+      </h3>
+      <button type="button" onclick="closeAllActivitiesModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
+    </div>
+
+    <div id="all-activities-list" class="space-y-2.5 max-h-96 overflow-y-auto text-xs text-slate-300">
+      <div class="text-slate-500">Caricamento...</div>
+    </div>
+
+    <div class="flex justify-end mt-4 pt-3 border-t border-[#2a2e3f]">
+      <button type="button" onclick="closeAllActivitiesModal()"
+        class="px-4 py-2 text-xs rounded-lg bg-[#1f2333] hover:bg-[#2a2e3f] text-slate-300">
+        Chiudi
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const box = document.getElementById('view-projects');
+  if (!box) return;
+
+  const links = Array.from(box.querySelectorAll('a, button'));
+  const vediTutte = links.find(el => el.textContent && el.textContent.includes('Vedi tutte'));
+  if (vediTutte) {
+    vediTutte.setAttribute('onclick', 'openAllActivitiesModal()');
+    if (vediTutte.tagName === 'A') {
+      vediTutte.setAttribute('href', 'javascript:void(0)');
+    }
+  }
+
+  const card = vediTutte ? vediTutte.closest('div.bg-\\[\\#181b26\\]') : null;
+  const listDiv = card ? card.querySelector('div.space-y-3') : null;
+  if (listDiv && !listDiv.id) {
+    listDiv.id = 'recent-activities-list';
+  }
+});
+</script>
 
 
 
 
 
 
-    <!-- Script per caricare header e sidebar -->
+
+
+
+
     <script>
         async function loadComponent(containerId, filePath) {
             try {
@@ -648,7 +687,6 @@
     <script src="js/filemanager.js"></script>
     <script src="js/app.js"></script>
 
-    <!-- LOGICA DI NAVIGAZIONE -->
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             setTimeout(() => {

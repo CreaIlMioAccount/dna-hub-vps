@@ -29,12 +29,12 @@
   {
     "id": "archivio-libri",
     "name": "Archivio Libri",
-    "client": "DNA Informatica",
+    "client": "Ornella   Scogliamiglio",
     "domain": "archivio-libri.dnainformatica.com",
     "status": "Online",
     "stack": [
       "HTML",
-      "PHP"
+      "JS"
     ],
     "path": "/var/www/archivio-libri",
     "repository": "",

@@ -1,0 +1,18 @@
+[
+  {
+    "id": "20261210115934422371",
+    "type": "delete",
+    "title": "Progetto eliminato – Prova nuovo progetto",
+    "status": "warning",
+    "date": "10/12/2026",
+    "time": "11:59"
+  },
+  {
+    "id": "20261210115923140423",
+    "type": "create",
+    "title": "Nuovo progetto creato – Prova nuovo progetto",
+    "status": "info",
+    "date": "10/12/2026",
+    "time": "11:59"
+  }
+]
