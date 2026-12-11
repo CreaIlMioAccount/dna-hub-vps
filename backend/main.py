@@ -749,6 +749,40 @@ def refresh_modules(payload: dict = Body(default={})):
         "time": "Adesso"
     })
     sec["activities"] = sec["activities"][:6]
+    # Allinea anche gli stati principali dei domini nello store principale
+    domain_store = load_store()
+    dom_updated = False
+    for dom in domain_store.get("domains", []):
+        host = (dom.get("domain") or "").strip()
+        if host and host in probes_cache:
+            pr = probes_cache[host]
+            dom["status"] = "Online" if pr.get("reachable") else "Offline"
+            dom["ssl_valid"] = bool(pr.get("ssl_valid"))
+            dom["last_check"] = now_str
+            dom_updated = True
+    if dom_updated:
+        domain_store.setdefault("activities", []).insert(0, {
+            "title": "Allineamento domini da scansione live",
+            "target": f"{len(probes_cache)} host verificati",
+            "time": "Adesso",
+            "kind": "ok",
+        })
+        domain_store["activities"] = domain_store["activities"][:20]
+        save_store(domain_store)
+
+    # Registra sintesi operativa in ai_logs basata sui dati live
+    latencies = [v["latency_ms"] for v in probes_cache.values() if isinstance(v.get("latency_ms"), (int, float))]
+    min_lat = min(latencies) if latencies else None
+    max_lat = max(latencies) if latencies else None
+    alerts_cnt = sec.get("alerts_count", 0)
+    summary_label = (
+        f"Check live: {len(probes_cache)} host"
+        + (f" ({min_lat}-{max_lat} ms)" if min_lat is not None and max_lat is not None else "")
+        + f", avvisi sicurezza: {alerts_cnt}"
+    )
+    data.setdefault("ai_logs", []).insert(0, {"label": summary_label, "at": now_str})
+    data["ai_logs"] = data["ai_logs"][:10]
+
     save_modules_store(data)
     return {"status": "ok", "updated_at": now_str, "probed_hosts": probes_cache, "data": data}
 

@@ -39,7 +39,8 @@
         "Nginx",
         "DNA Web",
         "JSON / DB"
-      ]
+      ],
+      "last_check": "11/12/2026 23:22"
     },
     {
       "id": 2,
@@ -70,7 +71,8 @@
         "Nginx",
         "DNA Hub (:8000)",
         "Backend"
-      ]
+      ],
+      "last_check": "11/12/2026 23:22"
     },
     {
       "id": 3,
@@ -101,10 +103,17 @@
         "Nginx",
         "DNA Web (:8002)",
         "Data Store"
-      ]
+      ],
+      "last_check": "11/12/2026 23:22"
     }
   ],
   "activities": [
+    {
+      "title": "Allineamento domini da scansione live",
+      "target": "8 host verificati",
+      "time": "Adesso",
+      "kind": "ok"
+    },
     {
       "title": "Verifica dominio completata",
       "target": "hub.dnainformatica.com (Online)",
