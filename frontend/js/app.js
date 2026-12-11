@@ -690,9 +690,426 @@ function renderSeoSection() {
 }
 
 
+const ANALYTICS_RANGES = {
+  "7d": {
+    label: "ultimi 7 giorni",
+    points: [3600, 3950, 3800, 4250, 4500, 4720, 4950],
+    labels: ["5 Dic", "6 Dic", "7 Dic", "8 Dic", "9 Dic", "10 Dic", "11 Dic"],
+    ymax: 6000
+  },
+  "30d": {
+    label: "ultimi 30 giorni",
+    points: [2050, 3100, 2950, 3250, 3950, 3550, 4200, 3850, 4550, 4950, 4500, 5020],
+    labels: ["12 Nov", "15 Nov", "18 Nov", "21 Nov", "24 Nov", "27 Nov", "30 Nov", "3 Dic", "6 Dic", "9 Dic", "11 Dic", ""],
+    ymax: 6000
+  },
+  "90d": {
+    label: "ultimi 90 giorni",
+    points: [1400, 1850, 2200, 2600, 3100, 3600, 4100, 4950],
+    labels: ["Set", "Ott", "Nov", "Dic", "", "", "", ""],
+    ymax: 6000
+  },
+  "1y": {
+    label: "ultimo anno",
+    points: [900, 1300, 1750, 2100, 2650, 3200, 3800, 4400, 4950],
+    labels: ["Gen", "Mar", "Mag", "Lug", "Set", "Nov", "Dic", "", ""],
+    ymax: 6000
+  }
+};
+
+const ANALYTICS_SITES = [
+  {
+    id: "dna-informatica",
+    name: "DNA Informatica",
+    badge: "N",
+    domain: "dnainformatica.com",
+    status: "Online",
+    visitors: 842,
+    sessions: 1123,
+    pages: 3488,
+    bounce: "28,4%",
+    avg_time: "3m 42s",
+    trend: "↑ +12%",
+    trend_ok: true,
+    updated: "11/12/2026 10:24",
+    panel_visitors: "1.245",
+    panel_sessions: "1.892",
+    panel_pageviews: "5.438",
+    panel_bounce: "28,4%"
+  },
+  {
+    id: "dna-hub",
+    name: "DNA Hub",
+    badge: "H",
+    domain: "hub.dnainformatica.com",
+    status: "Online",
+    visitors: 217,
+    sessions: 331,
+    pages: 987,
+    bounce: "31,2%",
+    avg_time: "2m 58s",
+    trend: "↗ +8%",
+    trend_ok: true,
+    updated: "11/12/2026 10:20",
+    panel_visitors: "217",
+    panel_sessions: "331",
+    panel_pageviews: "987",
+    panel_bounce: "31,2%"
+  },
+  {
+    id: "archivio-libri",
+    name: "Archivio Libri",
+    badge: "A",
+    domain: "archivio-libri.dnainformatica.com",
+    status: "Online",
+    visitors: 145,
+    sessions: 268,
+    pages: 702,
+    bounce: "34,1%",
+    avg_time: "2m 37s",
+    trend: "↑ +15%",
+    trend_ok: true,
+    updated: "11/12/2026 10:15",
+    panel_visitors: "145",
+    panel_sessions: "268",
+    panel_pageviews: "702",
+    panel_bounce: "34,1%"
+  },
+  {
+    id: "la-pompeiana-2",
+    name: "La Pompeiana 2",
+    badge: "L",
+    domain: "lapompeiana2.it",
+    status: "Online",
+    visitors: 91,
+    sessions: 157,
+    pages: 684,
+    bounce: "39,8%",
+    avg_time: "2m 11s",
+    trend: "↓ -6%",
+    trend_ok: false,
+    updated: "11/12/2026 09:58",
+    panel_visitors: "91",
+    panel_sessions: "157",
+    panel_pageviews: "684",
+    panel_bounce: "39,8%"
+  }
+];
+
+state.analyticsRange = state.analyticsRange || "30d";
+state.analyticsSiteId = state.analyticsSiteId || ANALYTICS_SITES[0].id;
+state.analyticsDetailTab = state.analyticsDetailTab || "panoramica";
+
+function setAnalyticsRange(r) {
+  state.analyticsRange = r;
+  render();
+}
+
+function selectAnalyticsSite(id) {
+  state.analyticsSiteId = id;
+  render();
+}
+
+function setAnalyticsDetailTab(tab) {
+  state.analyticsDetailTab = tab;
+  render();
+}
+
+function renderAnalyticsSection() {
+  const rng = ANALYTICS_RANGES[state.analyticsRange] || ANALYTICS_RANGES["30d"];
+  const sel = ANALYTICS_SITES.find(s => s.id === state.analyticsSiteId) || ANALYTICS_SITES[0];
+
+  const w = 680;
+  const h = 175;
+  const padX = 12;
+  const padY = 14;
+  const maxVal = rng.ymax;
+  const stepX = (w - padX * 2) / Math.max(1, rng.points.length - 1);
+
+  const coords = rng.points.map((val, idx) => {
+    const x = padX + idx * stepX;
+    const y = h - padY - ((Math.min(val, maxVal) / maxVal) * (h - padY * 2));
+    return [x.toFixed(1), y.toFixed(1)];
+  });
+
+  const linePts = coords.map(c => c.join(",")).join(" ");
+  const areaPts = `${padX},${h - padY} ` + linePts + ` ${coords[coords.length - 1][0]},${h - padY}`;
+  const lastPt = coords[coords.length - 1];
+
+  const rowsHtml = ANALYTICS_SITES.map(s => {
+    const isSel = s.id === sel.id;
+    return `
+      <tr class="dom-row ${isSel ? "selected" : ""}" onclick="selectAnalyticsSite('${s.id}')">
+        <td>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="badge provider" style="min-width:26px;text-align:center;font-weight:700">${escapeHtml(s.badge)}</span>
+            <span style="font-weight:600">${escapeHtml(s.name)}</span>
+          </div>
+        </td>
+        <td><span style="color:#94a3b8">${escapeHtml(s.domain)}</span></td>
+        <td style="font-weight:700">${s.visitors}</td>
+        <td>${s.sessions}</td>
+        <td>${s.pages}</td>
+        <td>${escapeHtml(s.bounce)}</td>
+        <td>${escapeHtml(s.avg_time)}</td>
+        <td>
+          <span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:${s.trend_ok ? "rgba(16,185,129,0.16)" : "rgba(248,113,113,0.16)"};color:${s.trend_ok ? "#34d399" : "#f87171"}">
+            ${escapeHtml(s.trend)}
+          </span>
+        </td>
+        <td style="color:var(--muted);font-weight:700">•••</td>
+      </tr>
+    `;
+  }).join("");
+
+  let detailBody = "";
+  if (state.analyticsDetailTab === "panoramica") {
+    detailBody = `
+      <div style="display:flex;align-items:center;gap:16px;margin:14px 0;">
+        <div class="donut" style="width:92px;height:92px;background:conic-gradient(#10b981 260deg, #1e293b 0deg)">
+          <div class="donut-inner" style="width:68px;height:68px;font-size:17px">${escapeHtml(sel.panel_visitors)}<span style="display:block;font-size:10px;color:var(--muted);font-weight:500">Visitatori</span></div>
+        </div>
+        <div class="kv-list" style="flex:1">
+          <div class="kv-row"><span class="kv-k">Sessioni</span><span class="kv-v">${escapeHtml(sel.panel_sessions)}</span></div>
+          <div class="kv-row"><span class="kv-k">Pagine viste</span><span class="kv-v">${escapeHtml(sel.panel_pageviews)}</span></div>
+          <div class="kv-row"><span class="kv-k">Tempo medio</span><span class="kv-v">${escapeHtml(sel.avg_time)}</span></div>
+          <div class="kv-row"><span class="kv-k">Bounce rate</span><span class="kv-v">${escapeHtml(sel.panel_bounce)}</span></div>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border);font-size:12px;color:var(--muted)">
+        <span>🕒 Ultimo aggiornamento</span>
+        <span style="color:#e2e8f0;font-weight:600">${escapeHtml(sel.updated)} ↻</span>
+      </div>
+    `;
+  } else if (state.analyticsDetailTab === "traffico") {
+    detailBody = `
+      <div class="kv-list" style="margin-top:12px">
+        <div class="kv-row"><span class="kv-k">Ricerca organica</span><span class="kv-v ok">72,1%</span></div>
+        <div class="kv-row"><span class="kv-k">Accesso diretto</span><span class="kv-v">14,3%</span></div>
+        <div class="kv-row"><span class="kv-k">Social network</span><span class="kv-v">9,2%</span></div>
+        <div class="kv-row"><span class="kv-k">Referral esterni</span><span class="kv-v">4,4%</span></div>
+      </div>
+    `;
+  } else if (state.analyticsDetailTab === "comportamento") {
+    detailBody = `
+      <div class="kv-list" style="margin-top:12px">
+        <div class="kv-row"><span class="kv-k">Pagine per sessione</span><span class="kv-v">2,87</span></div>
+        <div class="kv-row"><span class="kv-k">Tempo medio</span><span class="kv-v ok">${escapeHtml(sel.avg_time)}</span></div>
+        <div class="kv-row"><span class="kv-k">Bounce rate</span><span class="kv-v">${escapeHtml(sel.panel_bounce)}</span></div>
+      </div>
+    `;
+  } else {
+    detailBody = `
+      <div class="kv-list" style="margin-top:12px">
+        <div class="kv-row"><span class="kv-k">Desktop</span><span class="kv-v ok">58,0%</span></div>
+        <div class="kv-row"><span class="kv-k">Mobile</span><span class="kv-v">37,0%</span></div>
+        <div class="kv-row"><span class="kv-k">Tablet</span><span class="kv-v">5,0%</span></div>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="section-banner">
+      <h2>📊 Analytics</h2>
+      <p>Analisi del traffico, del comportamento degli utenti e delle performance dei siti web.</p>
+    </div>
+
+    <div class="kpi-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+      <div class="kpi-card">
+        <div class="kpi-label">Visitatori Oggi</div>
+        <div class="kpi-value">1.245 <span class="badge online" style="margin-left:8px;font-size:11px">↑ +12%</span></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Sessioni</div>
+        <div class="kpi-value">1.892 <span class="badge online" style="margin-left:8px;font-size:11px">↑ +9%</span></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Pagine Visitate</div>
+        <div class="kpi-value">5.438 <span class="badge online" style="margin-left:8px;font-size:11px">↑ +16%</span></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Tempo Medio</div>
+        <div class="kpi-value">3m 42s <span class="badge online" style="margin-left:8px;font-size:11px">↑ +8%</span></div>
+      </div>
+    </div>
+
+    <div class="content-grid" style="grid-template-columns:1.65fr 1fr">
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+          <div>
+            <span style="font-weight:700;font-size:15px">📈 Traffico</span>
+            <span class="detail-sub" style="margin-left:6px">(${escapeHtml(rng.label)})</span>
+          </div>
+          <div class="filter-pills">
+            ${[
+              ["7d", "7 giorni"],
+              ["30d", "30 giorni"],
+              ["90d", "90 giorni"],
+              ["1y", "1 anno"]
+            ].map(([k, lbl]) => `
+              <button class="pill ${state.analyticsRange === k ? "active" : ""}" onclick="setAnalyticsRange('${k}')">${lbl}</button>
+            `).join("")}
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:46px 1fr;gap:8px;align-items:stretch">
+          <div style="display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:var(--muted);padding:10px 0">
+            <span>6.000</span>
+            <span>5.000</span>
+            <span>4.000</span>
+            <span>3.000</span>
+            <span>2.000</span>
+            <span>1.000</span>
+            <span>0</span>
+          </div>
+          <div style="border-left:1px solid var(--border);border-bottom:1px solid var(--border);padding:6px 4px 0 6px;">
+            <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:175px;display:block;overflow:visible">
+              <defs>
+                <linearGradient id="dnaTrafficGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.38" />
+                  <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.02" />
+                </linearGradient>
+              </defs>
+              <polygon points="${areaPts}" fill="url(#dnaTrafficGrad)" />
+              <polyline fill="none" stroke="#3b82f6" stroke-width="2.5" points="${linePts}" />
+              <circle cx="${lastPt[0]}" cy="${lastPt[1]}" r="4.5" fill="#60a5fa" stroke="#fff" stroke-width="1.5" />
+            </svg>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px;padding-left:54px">
+          ${rng.labels.filter(Boolean).map(l => `<span>${escapeHtml(l)}</span>`).join("")}
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="detail-header">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="badge provider" style="font-weight:700">${escapeHtml(sel.badge)}</span>
+            <div>
+              <div class="detail-title">${escapeHtml(sel.name)}</div>
+              <div class="detail-sub">${escapeHtml(sel.domain)} ↗</div>
+            </div>
+          </div>
+          <span class="badge online">${escapeHtml(sel.status)}</span>
+        </div>
+
+        <div class="subtabs">
+          ${[
+            ["panoramica", "Panoramica"],
+            ["traffico", "Traffico"],
+            ["comportamento", "Comportamento"],
+            ["tecnologia", "Tecnologia"]
+          ].map(([k, lbl]) => `
+            <div class="subtab ${state.analyticsDetailTab === k ? "active" : ""}" onclick="setAnalyticsDetailTab('${k}')">${lbl}</div>
+          `).join("")}
+        </div>
+
+        ${detailBody}
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <div style="font-weight:700;font-size:15px;margin-bottom:12px">🌐 Siti monitorati <span class="detail-sub">(${ANALYTICS_SITES.length})</span></div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Sito / Progetto</th>
+              <th>Dominio</th>
+              <th>Visitatori</th>
+              <th>Sessioni</th>
+              <th>Pagine</th>
+              <th>Bounce Rate</th>
+              <th>Tempo Medio</th>
+              <th>Trend</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="bottom-grid" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-top:16px">
+      <div class="panel">
+        <div style="font-weight:700;font-size:14px;margin-bottom:12px">🌐 Provenienza Traffico</div>
+        <div class="ssl-box">
+          <div class="donut" style="width:82px;height:82px;background:conic-gradient(#10b981 0deg 260deg, #3b82f6 260deg 311deg, #a855f7 311deg 344deg, #f59e0b 344deg 360deg)">
+            <div class="donut-inner" style="width:60px;height:60px;font-size:13px">5.438<span style="display:block;font-size:9px;color:var(--muted)">Sessioni</span></div>
+          </div>
+          <div class="kv-list" style="flex:1">
+            <div class="kv-row"><span class="kv-k" style="color:#34d399">● Google</span><span class="kv-v">72,1%</span></div>
+            <div class="kv-row"><span class="kv-k" style="color:#60a5fa">● Diretto</span><span class="kv-v">14,3%</span></div>
+            <div class="kv-row"><span class="kv-k" style="color:#c084fc">● Social</span><span class="kv-v">9,2%</span></div>
+            <div class="kv-row"><span class="kv-k" style="color:#fbbf24">● Referral</span><span class="kv-v">4,4%</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div style="font-weight:700;font-size:14px;margin-bottom:12px">💻 Dispositivi</div>
+        <div class="ssl-box">
+          <div class="donut" style="width:82px;height:82px;background:conic-gradient(#10b981 0deg 209deg, #3b82f6 209deg 342deg, #a855f7 342deg 360deg)">
+            <div class="donut-inner" style="width:60px;height:60px;font-size:13px">5.438<span style="display:block;font-size:9px;color:var(--muted)">Sessioni</span></div>
+          </div>
+          <div class="kv-list" style="flex:1">
+            <div class="kv-row"><span class="kv-k" style="color:#34d399">● Desktop</span><span class="kv-v">58,0%</span></div>
+            <div class="kv-row"><span class="kv-k" style="color:#60a5fa">● Mobile</span><span class="kv-v">37,0%</span></div>
+            <div class="kv-row"><span class="kv-k" style="color:#c084fc">● Tablet</span><span class="kv-v">5,0%</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div style="font-weight:700;font-size:14px;margin-bottom:12px">☰ Pagine più visitate</div>
+        <div class="kv-list">
+          ${[
+            ["/ (Home)", "1.842", 100],
+            ["/servizi", "972", 53],
+            ["/contatti", "611", 33],
+            ["/chi-siamo", "488", 26],
+            ["/progetti", "356", 19]
+          ].map(([page, cnt, pct]) => `
+            <div style="margin-bottom:8px">
+              <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px">
+                <span>${escapeHtml(page)}</span><span style="font-weight:700">${escapeHtml(cnt)}</span>
+              </div>
+              <div style="height:5px;border-radius:999px;background:#1e293b;overflow:hidden">
+                <div style="width:${pct}%;height:100%;background:#10b981;border-radius:999px"></div>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+
+      <div class="panel">
+        <div style="font-weight:700;font-size:14px;margin-bottom:12px">📍 Paesi</div>
+        <div class="kv-list">
+          ${[
+            ["🇮🇹 Italia", "83,1%", 83],
+            ["🇩🇪 Germania", "7,0%", 18],
+            ["🇫🇷 Francia", "5,0%", 14],
+            ["🌐 Altri", "4,9%", 13]
+          ].map(([country, pctTxt, barW]) => `
+            <div style="margin-bottom:9px">
+              <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px">
+                <span>${country}</span><span style="font-weight:700">${escapeHtml(pctTxt)}</span>
+              </div>
+              <div style="height:5px;border-radius:999px;background:#1e293b;overflow:hidden">
+                <div style="width:${barW}%;height:100%;background:#10b981;border-radius:999px"></div>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderDnaWebDashboard() {
   const futureSections = [
-    { id: "analytics", label: "Analytics", desc: "Traffico web, sessioni, sorgenti e comportamento utenti." },
     { id: "performance", label: "Performance", desc: "Core Web Vitals, tempi di risposta e velocità di caricamento." },
     { id: "sicurezza", label: "Sicurezza", desc: "Intestazioni HTTP, vulnerabilità, firewall e monitoraggio minacce." },
     { id: "social", label: "Social", desc: "Presenza social, engagement, condivisioni e campagne collegate." },
@@ -737,6 +1154,10 @@ function renderDnaWebDashboard() {
       </section>
 
       <section style="padding-top:16px;border-top:1px solid var(--border);">
+        ${typeof renderAnalyticsSection === "function" ? renderAnalyticsSection() : ""}
+      </section>
+
+      <section style="padding-top:16px;border-top:1px solid var(--border);">
         <div class="section-banner" style="margin-bottom:12px">
           <h3>🚀 Voci Future</h3>
           <p>Prossimi moduli in fase di sviluppo all'interno della suite DNA Web.</p>
@@ -766,6 +1187,9 @@ function renderSectionBody(activeSection, currentTabObj) {
       </div>
       ${renderBottomRow()}
     `;
+  }
+  if (activeSection === "analytics" && typeof renderAnalyticsSection === "function") {
+    return renderAnalyticsSection();
   }
   if (activeSection === "seo" && typeof renderSeoSection === "function") {
     return renderSeoSection();
