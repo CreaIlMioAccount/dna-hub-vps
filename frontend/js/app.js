@@ -1108,9 +1108,400 @@ function renderAnalyticsSection() {
   `;
 }
 
+const PERF_SITES = [
+  {
+    id: "dna-informatica",
+    name: "DNA Informatica",
+    badge: "N",
+    domain: "dnainformatica.com",
+    status: "Ottimo",
+    status_cls: "online",
+    speed: 92,
+    mobile: 89,
+    desktop: 95,
+    load_time: "1.2 s",
+    load_detail: "1.2 secondi",
+    trend: "up",
+    last_check: "11/12/2026 10:24",
+    stability: "Ottima",
+    responsiveness: "Ottima",
+    slow_pages: [
+      { path: "/servizi", time: "2.8 s", badge_cls: "err" },
+      { path: "/portfolio", time: "2.4 s", badge_cls: "warn" },
+      { path: "/contatti", time: "2.1 s", badge_cls: "warn" }
+    ]
+  },
+  {
+    id: "dna-hub",
+    name: "DNA Hub",
+    badge: "H",
+    domain: "hub.dnainformatica.com",
+    status: "Ottimo",
+    status_cls: "online",
+    speed: 94,
+    mobile: 91,
+    desktop: 97,
+    load_time: "0.9 s",
+    load_detail: "0.9 secondi",
+    trend: "up",
+    last_check: "11/12/2026 10:20",
+    stability: "Ottima",
+    responsiveness: "Ottima",
+    slow_pages: [
+      { path: "/vps", time: "1.6 s", badge_cls: "warn" },
+      { path: "/dashboard", time: "1.3 s", badge_cls: "ok" },
+      { path: "/log", time: "1.1 s", badge_cls: "ok" }
+    ]
+  },
+  {
+    id: "archivio-libri",
+    name: "Archivio Libri",
+    badge: "A",
+    domain: "archivio-libri.dnainformatica.com",
+    status: "Buono",
+    status_cls: "provider",
+    speed: 85,
+    mobile: 81,
+    desktop: 90,
+    load_time: "1.8 s",
+    load_detail: "1.8 secondi",
+    trend: "up",
+    last_check: "11/12/2026 10:15",
+    stability: "Buona",
+    responsiveness: "Ottima",
+    slow_pages: [
+      { path: "/catalogo", time: "2.5 s", badge_cls: "warn" },
+      { path: "/scheda-libro", time: "2.1 s", badge_cls: "warn" },
+      { path: "/ricerca", time: "1.9 s", badge_cls: "warn" }
+    ]
+  },
+  {
+    id: "la-pompeiana-2",
+    name: "La Pompeiana 2",
+    badge: "L",
+    domain: "lapompeiana2.it",
+    status: "Da migliorare",
+    status_cls: "offline",
+    speed: 78,
+    mobile: 75,
+    desktop: 82,
+    load_time: "2.3 s",
+    load_detail: "2.3 secondi",
+    trend: "down",
+    last_check: "11/12/2026 09:58",
+    stability: "Da migliorare",
+    responsiveness: "Buona",
+    slow_pages: [
+      { path: "/menu", time: "3.1 s", badge_cls: "err" },
+      { path: "/galleria", time: "2.7 s", badge_cls: "err" },
+      { path: "/prenota", time: "2.2 s", badge_cls: "warn" }
+    ]
+  },
+  {
+    id: "area-clienti",
+    name: "Area Clienti",
+    badge: "C",
+    domain: "clienti.dnainformatica.com",
+    status: "Ottimo",
+    status_cls: "online",
+    speed: 91,
+    mobile: 88,
+    desktop: 94,
+    load_time: "1.3 s",
+    load_detail: "1.3 secondi",
+    trend: "up",
+    last_check: "11/12/2026 09:45",
+    stability: "Ottima",
+    responsiveness: "Ottima",
+    slow_pages: [
+      { path: "/fatture", time: "1.9 s", badge_cls: "warn" },
+      { path: "/ticket", time: "1.5 s", badge_cls: "ok" },
+      { path: "/profilo", time: "1.2 s", badge_cls: "ok" }
+    ]
+  }
+];
+
+state.perfTab = state.perfTab || "siti";
+state.perfQuery = state.perfQuery || "";
+state.perfSiteId = state.perfSiteId || PERF_SITES[0].id;
+state.perfDetailTab = state.perfDetailTab || "panoramica";
+
+function setPerfTab(t) {
+  state.perfTab = t;
+  render();
+}
+
+function setPerfQuery(q) {
+  state.perfQuery = q;
+  render();
+}
+
+function selectPerfSite(id) {
+  state.perfSiteId = id;
+  render();
+}
+
+function setPerfDetailTab(t) {
+  state.perfDetailTab = t;
+  render();
+}
+
+function renderPerformanceSection() {
+  const q = (state.perfQuery || "").trim().toLowerCase();
+  const filtered = PERF_SITES.filter(s =>
+    !q ||
+    s.name.toLowerCase().includes(q) ||
+    s.domain.toLowerCase().includes(q)
+  );
+  const sel = PERF_SITES.find(s => s.id === state.perfSiteId) || PERF_SITES[0];
+
+  const pillColor = (val) => {
+    if (val >= 90) return { bg: "rgba(16,185,129,0.16)", fg: "#34d399" };
+    if (val >= 82) return { bg: "rgba(251,191,36,0.16)", fg: "#fbbf24" };
+    return { bg: "rgba(248,113,113,0.16)", fg: "#f87171" };
+  };
+
+  const rowsHtml = filtered.map(s => {
+    const isSel = s.id === sel.id;
+    const sp = pillColor(s.speed);
+    const trendHtml = s.trend === "up"
+      ? `<span style="color:#34d399;font-weight:700">↗</span>`
+      : `<span style="color:#f87171;font-weight:700">↘</span>`;
+    return `
+      <tr class="dom-row ${isSel ? "selected" : ""}" onclick="selectPerfSite('${s.id}')">
+        <td>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="badge provider" style="min-width:26px;text-align:center;font-weight:700">${escapeHtml(s.badge)}</span>
+            <span style="font-weight:600">${escapeHtml(s.name)}</span>
+          </div>
+        </td>
+        <td><span style="color:#94a3b8">${escapeHtml(s.domain)}</span></td>
+        <td>
+          <span style="display:inline-block;padding:2px 9px;border-radius:999px;font-weight:700;font-size:12px;background:${sp.bg};color:${sp.fg}">${s.speed}</span>
+        </td>
+        <td style="font-weight:600">${s.mobile}</td>
+        <td style="font-weight:600">${s.desktop}</td>
+        <td style="font-weight:600">${escapeHtml(s.load_time)}</td>
+        <td><span class="badge ${s.status_cls}">${escapeHtml(s.status)}</span></td>
+        <td>${trendHtml}</td>
+        <td style="color:var(--muted);font-weight:700">•••</td>
+      </tr>
+    `;
+  }).join("");
+
+  let detailBody = "";
+  if (state.perfDetailTab === "panoramica") {
+    detailBody = `
+      <div style="display:flex;align-items:center;gap:14px;margin:14px 0;">
+        <div class="donut" style="width:78px;height:78px;background:conic-gradient(#10b981 ${sel.speed * 3.6}deg, #1e293b 0deg)">
+          <div class="donut-inner" style="width:58px;height:58px;font-size:16px">${sel.speed}<span style="display:block;font-size:10px;color:var(--muted);font-weight:500">/ 100</span></div>
+        </div>
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-weight:700;font-size:15px">Velocità del sito</span>
+            <span class="badge ${sel.status_cls}">${escapeHtml(sel.status)}</span>
+          </div>
+          <div class="detail-sub" style="margin-top:4px">Ultimo controllo: ${escapeHtml(sel.last_check)} ↻</div>
+        </div>
+      </div>
+      <div class="kv-list">
+        <div class="kv-row"><span class="kv-k">📱 Velocità Mobile</span><span class="kv-v" style="font-weight:700">${sel.mobile} <span style="color:var(--muted);font-weight:400">/ 100</span></span></div>
+        <div class="kv-row"><span class="kv-k">🖥️ Velocità Desktop</span><span class="kv-v" style="font-weight:700">${sel.desktop} <span style="color:var(--muted);font-weight:400">/ 100</span></span></div>
+        <div class="kv-row"><span class="kv-k">🕒 Tempo di Caricamento</span><span class="kv-v" style="font-weight:700">${escapeHtml(sel.load_detail)}</span></div>
+        <div class="kv-row"><span class="kv-k">〰️ Stabilità Contenuti</span><span class="kv-v ok">${escapeHtml(sel.stability)}</span></div>
+        <div class="kv-row"><span class="kv-k">👆 Reattività del Sito</span><span class="kv-v ok">${escapeHtml(sel.responsiveness)}</span></div>
+      </div>
+    `;
+  } else if (state.perfDetailTab === "dettagli") {
+    detailBody = `
+      <div class="kv-list" style="margin-top:12px">
+        <div class="kv-row"><span class="kv-k">First Contentful Paint (FCP)</span><span class="kv-v ok">0.8 s</span></div>
+        <div class="kv-row"><span class="kv-k">Largest Contentful Paint (LCP)</span><span class="kv-v">${escapeHtml(sel.load_time)}</span></div>
+        <div class="kv-row"><span class="kv-k">Cumulative Layout Shift (CLS)</span><span class="kv-v ok">0.02</span></div>
+        <div class="kv-row"><span class="kv-k">Compressione Gzip / Brotli</span><span class="kv-v ok">Attiva</span></div>
+      </div>
+    `;
+  } else {
+    detailBody = `
+      <div class="kv-list" style="margin-top:12px">
+        <div class="kv-row"><span class="kv-k">Ottimizza immagini WebP</span><span class="kv-v ok">Risparmio ~420 KB</span></div>
+        <div class="kv-row"><span class="kv-k">Riduci CSS non critico</span><span class="kv-v">Risparmio ~180 KB</span></div>
+        <div class="kv-row"><span class="kv-k">Cache statica browser</span><span class="kv-v ok">Configurata</span></div>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="section-banner">
+      <h2>⚡ Performance</h2>
+      <p>Velocità, tempi di caricamento ed esperienza utente dei tuoi siti web.</p>
+    </div>
+
+    <div class="kpi-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+      <div class="kpi-card">
+        <div class="kpi-label">Velocità Media</div>
+        <div class="kpi-value">92 <span style="font-size:14px;color:var(--muted);font-weight:500">/ 100</span> <span class="badge online" style="margin-left:6px;font-size:11px">↑ +4%</span></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Siti Veloci</div>
+        <div class="kpi-value">7 <span style="font-size:14px;color:var(--muted);font-weight:500">/ 8</span> <span class="badge online" style="margin-left:6px;font-size:11px">88%</span></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Tempo Caricamento</div>
+        <div class="kpi-value">1.4 <span style="font-size:14px;color:var(--muted);font-weight:500">sec</span> <span class="badge online" style="margin-left:6px;font-size:11px">↓ -18%</span></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Problemi Prestazioni</div>
+        <div class="kpi-value">2 <span class="badge offline" style="margin-left:6px;font-size:11px">↑ +1</span></div>
+      </div>
+    </div>
+
+    <div class="content-grid">
+      <div class="panel">
+        <div class="toolbar">
+          <div class="filter-pills">
+            ${[
+              ["siti", "Siti Monitorati (8)"],
+              ["velocita", "Velocità"],
+              ["mobile", "Mobile"],
+              ["desktop", "Desktop"],
+              ["problemi", "Problemi"]
+            ].map(([k, lbl]) => `
+              <button class="pill ${state.perfTab === k ? "active" : ""}" onclick="setPerfTab('${k}')">${lbl}</button>
+            `).join("")}
+          </div>
+          <div class="toolbar-right">
+            <input class="search-input" placeholder="Cerca sito o dominio..." value="${escapeHtml(state.perfQuery)}" oninput="setPerfQuery(this.value)" />
+          </div>
+        </div>
+
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>Sito / Progetto</th>
+                <th>Dominio</th>
+                <th>Velocità</th>
+                <th>Mobile</th>
+                <th>Desktop</th>
+                <th>Caricamento</th>
+                <th>Stato</th>
+                <th>Trend</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml || `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:18px">Nessun sito trovato</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="detail-header">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="badge provider" style="font-weight:700">${escapeHtml(sel.badge)}</span>
+            <div>
+              <div class="detail-title">${escapeHtml(sel.name)}</div>
+              <div class="detail-sub">${escapeHtml(sel.domain)} ↗</div>
+            </div>
+          </div>
+          <span class="badge ${sel.status_cls}">${escapeHtml(sel.status)}</span>
+        </div>
+
+        <div class="subtabs">
+          ${[
+            ["panoramica", "Panoramica"],
+            ["dettagli", "Dettagli"],
+            ["suggerimenti", "Suggerimenti"]
+          ].map(([k, lbl]) => `
+            <div class="subtab ${state.perfDetailTab === k ? "active" : ""}" onclick="setPerfDetailTab('${k}')">${lbl}</div>
+          `).join("")}
+        </div>
+
+        ${detailBody}
+      </div>
+    </div>
+
+    <div class="bottom-grid" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-top:16px">
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+          <span style="font-weight:700;font-size:14px">📈 Trend Prestazioni</span>
+          <span class="badge online">+4%</span>
+        </div>
+        <div class="detail-sub" style="margin-bottom:8px">Andamento della velocità (ultimi 30 giorni)</div>
+        <div style="display:grid;grid-template-columns:28px 1fr;gap:6px;align-items:stretch">
+          <div style="display:flex;flex-direction:column;justify-content:space-between;font-size:10px;color:var(--muted)">
+            <span>100</span><span>95</span><span>85</span><span>80</span><span>75</span>
+          </div>
+          <div style="border-left:1px solid var(--border);border-bottom:1px solid var(--border);padding:4px 4px 0 6px;background:linear-gradient(180deg, rgba(16,185,129,0.16) 0%, rgba(16,185,129,0.01) 100%);border-radius:0 8px 0 0">
+            <svg viewBox="0 0 240 85" style="width:100%;height:85px;display:block;overflow:visible">
+              <polyline fill="none" stroke="#10b981" stroke-width="2.5" points="0,68 42,60 84,48 126,52 168,36 205,24 240,18" />
+              <circle cx="240" cy="18" r="4" fill="#10b981" />
+            </svg>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:5px;padding-left:34px">
+          <span>12 Nov</span><span>19 Nov</span><span>26 Nov</span><span>3 Dic</span><span>11 Dic</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div style="font-weight:700;font-size:14px;margin-bottom:12px">⚠️ Problemi Rilevati (2)</div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div style="padding:10px;border-radius:10px;background:rgba(15,23,42,0.65);border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <div>
+              <div style="font-weight:700;font-size:12px;color:#e879f9">🖼️ Immagini troppo grandi</div>
+              <div class="detail-sub" style="margin-top:2px">Ottimizza le immagini (risparmio ~420 KB)</div>
+            </div>
+            <span style="color:var(--muted);font-weight:700">&gt;</span>
+          </div>
+          <div style="padding:10px;border-radius:10px;background:rgba(15,23,42,0.65);border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <div>
+              <div style="font-weight:700;font-size:12px;color:#60a5fa">&lt;/&gt; File CSS pesanti</div>
+              <div class="detail-sub" style="margin-top:2px">Riduci o suddividi i file CSS (risparmio ~180 KB)</div>
+            </div>
+            <span style="color:var(--muted);font-weight:700">&gt;</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div style="font-weight:700;font-size:14px;margin-bottom:12px">👥 Esperienza Utente</div>
+        <div class="ssl-box">
+          <div class="donut" style="width:84px;height:84px;background:conic-gradient(#10b981 0deg 252deg, #3b82f6 252deg 317deg, #f59e0b 317deg 360deg)">
+            <div class="donut-inner" style="width:62px;height:62px;font-size:15px">88%<span style="display:block;font-size:9px;color:var(--muted);font-weight:500">Esperienza positiva</span></div>
+          </div>
+          <div class="kv-list" style="flex:1">
+            <div class="kv-row"><span class="kv-k" style="color:#34d399">● Ottima</span><span class="kv-v">70%</span></div>
+            <div class="kv-row"><span class="kv-k" style="color:#60a5fa">● Buona</span><span class="kv-v">18%</span></div>
+            <div class="kv-row"><span class="kv-k" style="color:#fbbf24">● Da migliorare</span><span class="kv-v">12%</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div style="font-weight:700;font-size:14px;margin-bottom:12px">⏳ Pagine Più Lente</div>
+        <div class="kv-list">
+          ${sel.slow_pages.map(p => {
+            const c = p.badge_cls === "err"
+              ? { bg: "rgba(248,113,113,0.16)", fg: "#f87171" }
+              : (p.badge_cls === "warn" ? { bg: "rgba(251,191,36,0.16)", fg: "#fbbf24" } : { bg: "rgba(16,185,129,0.16)", fg: "#34d399" });
+            return `
+              <div class="kv-row" style="padding:8px 0">
+                <span class="kv-k" style="color:#e2e8f0">📄 ${escapeHtml(p.path)}</span>
+                <span style="padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:${c.bg};color:${c.fg}">${escapeHtml(p.time)}</span>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderDnaWebDashboard() {
   const futureSections = [
-    { id: "performance", label: "Performance", desc: "Core Web Vitals, tempi di risposta e velocità di caricamento." },
     { id: "sicurezza", label: "Sicurezza", desc: "Intestazioni HTTP, vulnerabilità, firewall e monitoraggio minacce." },
     { id: "social", label: "Social", desc: "Presenza social, engagement, condivisioni e campagne collegate." },
     { id: "ai-insights", label: "AI Insights", desc: "Analisi predittiva, suggerimenti automatici e sintesi operative." },
@@ -1158,6 +1549,10 @@ function renderDnaWebDashboard() {
       </section>
 
       <section style="padding-top:16px;border-top:1px solid var(--border);">
+        ${typeof renderPerformanceSection === "function" ? renderPerformanceSection() : ""}
+      </section>
+
+      <section style="padding-top:16px;border-top:1px solid var(--border);">
         <div class="section-banner" style="margin-bottom:12px">
           <h3>🚀 Voci Future</h3>
           <p>Prossimi moduli in fase di sviluppo all'interno della suite DNA Web.</p>
@@ -1187,6 +1582,9 @@ function renderSectionBody(activeSection, currentTabObj) {
       </div>
       ${renderBottomRow()}
     `;
+  }
+  if (activeSection === "performance" && typeof renderPerformanceSection === "function") {
+    return renderPerformanceSection();
   }
   if (activeSection === "analytics" && typeof renderAnalyticsSection === "function") {
     return renderAnalyticsSection();
