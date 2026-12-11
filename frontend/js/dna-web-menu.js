@@ -1,6 +1,7 @@
 (() => {
   const EMBED_BASE = "https://web.hub.dnainformatica.com/";
   const SECTIONS = [
+    { id: "dashboard", label: "Dashboard" },
     { id: "domini", label: "Domini" },
     { id: "seo", label: "SEO" },
     { id: "analytics", label: "Analytics" },
@@ -45,7 +46,7 @@
     });
   }
 
-  function openDnaWebSection(sectionId = "domini") {
+  function openDnaWebSection(sectionId = "dashboard") {
     const target = SECTIONS.find((s) => s.id === sectionId) || SECTIONS[0];
     activeSection = target.id;
     expanded = true;
@@ -111,7 +112,7 @@
       parentLink.addEventListener("click", (e) => {
         e.preventDefault();
         if (!activeSection) {
-          openDnaWebSection("domini");
+          openDnaWebSection("dashboard");
         } else {
           expanded = !expanded;
           renderSubmenu();
