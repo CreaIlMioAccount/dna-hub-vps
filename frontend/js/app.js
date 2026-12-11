@@ -3229,6 +3229,13 @@ const SETTINGS_SIDE_ITEMS = [
     { id: 'Lingua e Fuso Orario', label: 'Lingua e Fuso Orario', icon: 'fa-solid fa-globe' }
 ];
 
+const ACCENT_COLOR_MAP = {
+    blue:    { hex: '#2563eb', hover: '#1d4ed8', soft: 'rgba(37, 99, 235, 0.18)', text: '#60a5fa' },
+    indigo:  { hex: '#4f46e5', hover: '#4338ca', soft: 'rgba(79, 70, 229, 0.18)', text: '#818cf8' },
+    emerald: { hex: '#059669', hover: '#047857', soft: 'rgba(5, 150, 105, 0.18)', text: '#34d399' },
+    purple:  { hex: '#9333ea', hover: '#7e22ce', soft: 'rgba(147, 51, 234, 0.18)', text: '#c084fc' }
+};
+
 const DEFAULT_SETTINGS_STATE = {
     profile: {
         firstName: 'Andrea',
@@ -3269,7 +3276,7 @@ const DEFAULT_SETTINGS_STATE = {
         { key: 'supabase', name: 'Supabase', icon: 'fa-solid fa-bolt', iconColor: 'text-emerald-400', connected: true, apiKey: '' },
         { key: 'aruba', name: 'Aruba Cloud', icon: 'fa-solid fa-cloud', iconColor: 'text-orange-400', connected: true, apiKey: '' },
         { key: 'openai', name: 'OpenAI (ChatGPT)', icon: 'fa-solid fa-circle-nodes', iconColor: 'text-teal-300', connected: true, apiKey: '' },
-        { key: 'gemini', name: 'Google Gemini', icon: 'fa-solid fa-sparkles', iconColor: 'text-blue-400', connected: true, apiKey: '' },
+        { key: 'gemini', name: 'Google Gemini', icon: 'fa-solid fa-wand-magic-sparkles', iconColor: 'text-blue-400', connected: true, apiKey: '' },
         { key: 'deepseek', name: 'DeepSeek', icon: 'fa-solid fa-fish', iconColor: 'text-sky-400', connected: false, apiKey: '' }
     ],
     quick: {
@@ -3296,6 +3303,43 @@ function cloneSettings(obj) {
     return JSON.parse(JSON.stringify(obj));
 }
 
+function ensureAccentStyleSheet() {
+    if (document.getElementById('dna-accent-vars-style')) return;
+    const el = document.createElement('style');
+    el.id = 'dna-accent-vars-style';
+    el.textContent = `
+        :root {
+            --dna-accent: #2563eb;
+            --dna-accent-hover: #1d4ed8;
+            --dna-accent-soft: rgba(37, 99, 235, 0.18);
+            --dna-accent-text: #60a5fa;
+        }
+        .bg-blue-600 { background-color: var(--dna-accent) !important; }
+        .hover\\:bg-blue-700:hover { background-color: var(--dna-accent-hover) !important; }
+        .text-blue-400 { color: var(--dna-accent-text) !important; }
+        .border-blue-500\\/40,
+        .border-blue-500\\/30 { border-color: var(--dna-accent) !important; }
+        .bg-blue-600\\/20 { background-color: var(--dna-accent-soft) !important; }
+    `;
+    document.head.appendChild(el);
+}
+
+function applyAccentColor(colorName) {
+    ensureAccentStyleSheet();
+    const key = ACCENT_COLOR_MAP[colorName] ? colorName : 'blue';
+    const palette = ACCENT_COLOR_MAP[key];
+    const root = document.documentElement;
+    root.style.setProperty('--dna-accent', palette.hex);
+    root.style.setProperty('--dna-accent-hover', palette.hover);
+    root.style.setProperty('--dna-accent-soft', palette.soft);
+    root.style.setProperty('--dna-accent-text', palette.text);
+
+    settingsState.appearance.accentColor = key;
+    try {
+        localStorage.setItem('dna_hub_accent', key);
+    } catch (e) {}
+}
+
 function applyThemeMode(isDark) {
     const mode = isDark ? 'dark' : 'light';
     settingsState.quick.darkTheme = Boolean(isDark);
@@ -3311,6 +3355,7 @@ function applyThemeMode(isDark) {
 }
 
 function initSavedTheme() {
+    ensureAccentStyleSheet();
     try {
         const saved = localStorage.getItem('dna_hub_theme');
         if (saved === 'light') {
@@ -3320,6 +3365,17 @@ function initSavedTheme() {
         }
     } catch (e) {
         applyThemeMode(true);
+    }
+
+    try {
+        const savedAccent = localStorage.getItem('dna_hub_accent');
+        if (savedAccent && ACCENT_COLOR_MAP[savedAccent]) {
+            applyAccentColor(savedAccent);
+        } else {
+            applyAccentColor(settingsState.appearance.accentColor || 'blue');
+        }
+    } catch (e) {
+        applyAccentColor('blue');
     }
 }
 
@@ -3383,10 +3439,13 @@ function hydrateSettingsFromBackend(data) {
         services: Array.isArray(src.integrations) && src.integrations.length
             ? src.integrations.map(i => {
                 const match = base.services.find(d => d.key === i.id);
+                const resolvedIcon = i.id === 'gemini'
+                    ? 'fa-solid fa-wand-magic-sparkles'
+                    : (i.icon || match?.icon || 'fa-solid fa-plug');
                 return {
                     key: i.id,
                     name: i.name,
-                    icon: i.icon || match?.icon || 'fa-solid fa-plug',
+                    icon: resolvedIcon,
                     iconColor: match?.iconColor || 'text-blue-400',
                     connected: Boolean(i.connected),
                     apiKey: ''
@@ -3408,6 +3467,7 @@ async function loadSettingsView() {
     }
 
     applyThemeMode(settingsState.quick.darkTheme);
+    applyAccentColor(settingsState.appearance.accentColor);
     settingsSnapshot = cloneSettings(settingsState);
     renderSettingsAll();
     bindSettingsFooterButtons();
@@ -3565,6 +3625,17 @@ function toggleQuickSetting(key, checked) {
     renderSettingsKpis();
 }
 
+function handleAppearanceThemeToggle(isDark) {
+    applyThemeMode(Boolean(isDark));
+    renderSettingsKpis();
+    renderSettingsContent();
+}
+
+function handleAppearanceAccentSelect(colorName) {
+    applyAccentColor(colorName);
+    renderSettingsContent();
+}
+
 function toggleServiceConnection(serviceKey) {
     const srv = settingsState.services.find(s => s.key === serviceKey);
     if (!srv) return;
@@ -3577,6 +3648,8 @@ function renderGeneraleSidePanel() {
     const p = settingsState.profile;
 
     if (settingsActiveSide === 'Aspetto e Tema') {
+        const isDark = Boolean(settingsState.quick.darkTheme);
+        const currentAccent = settingsState.appearance.accentColor || 'blue';
         return `
             <div class="flex items-start gap-3">
                 <div class="w-9 h-9 rounded-lg bg-purple-500/15 border border-purple-500/25 text-purple-400 flex items-center justify-center shrink-0 mt-0.5">
@@ -3584,23 +3657,35 @@ function renderGeneraleSidePanel() {
                 </div>
                 <div>
                     <h3 class="text-sm font-bold text-white">Aspetto e Tema</h3>
-                    <p class="text-[11px] text-slate-400">Personalizza colori dell'interfaccia e layout della sidebar.</p>
+                    <p class="text-[11px] text-slate-400">Personalizza colori dell'interfaccia e modalità scura/chiara.</p>
                 </div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                <div class="bg-[#0f111a] border border-blue-500/40 rounded-xl p-4">
-                    <div class="font-semibold text-white flex items-center justify-between">
-                        <span>Tema Scuro (DNA Night)</span>
-                        <span class="text-[10px] px-2 py-0.5 rounded bg-blue-500/20 text-blue-300">${settingsState.quick.darkTheme ? 'Attivo' : 'Disattivo'}</span>
+                <div class="bg-[#0f111a] border border-blue-500/40 rounded-xl p-4 flex flex-col justify-between gap-3">
+                    <div>
+                        <div class="font-semibold text-white flex items-center justify-between">
+                            <span>${isDark ? 'Tema Scuro (DNA Night)' : 'Tema Chiaro (DNA Day)'}</span>
+                            <span class="text-[10px] px-2 py-0.5 rounded bg-blue-500/20 text-blue-300">Attivo</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1">
+                            ${isDark ? 'Sfondo scuro ad alto contrasto ottimizzato per sessioni prolungate.' : 'Sfondo chiaro ad alta leggibilità per ambienti luminosi.'}
+                        </p>
                     </div>
-                    <p class="text-[11px] text-slate-400 mt-1">Sfondo scuro ad alto contrasto ottimizzato per sessioni prolungate.</p>
+                    <div class="flex items-center justify-between pt-2 border-t border-[#2a2e3f]/60">
+                        <span class="text-[11px] text-slate-300">Modalità Scuro / Chiaro</span>
+                        <label class="set-switch">
+                            <input type="checkbox" ${isDark ? 'checked' : ''} onchange="handleAppearanceThemeToggle(this.checked)">
+                            <span class="set-slider"></span>
+                        </label>
+                    </div>
                 </div>
                 <div class="bg-[#0f111a] border border-[#2a2e3f] rounded-xl p-4">
                     <div class="font-semibold text-white">Colore Primario</div>
-                    <div class="flex items-center gap-2 mt-2">
+                    <p class="text-[11px] text-slate-400 mt-0.5">Applica subito il colore ai pulsanti e ai badge attivi.</p>
+                    <div class="flex flex-wrap items-center gap-2 mt-3">
                         ${['blue', 'indigo', 'emerald', 'purple'].map(c => `
-                            <button type="button" onclick="settingsState.appearance.accentColor='${c}'; renderSettingsContent();"
-                                class="px-2.5 py-1 rounded-md text-[11px] border ${settingsState.appearance.accentColor === c ? 'border-blue-400 bg-blue-500/20 text-white' : 'border-[#2a2e3f] text-slate-400'}">
+                            <button type="button" onclick="handleAppearanceAccentSelect('${c}')"
+                                class="px-3 py-1.5 rounded-md text-[11px] font-medium border transition ${currentAccent === c ? 'border-blue-400 bg-blue-500/20 text-white' : 'border-[#2a2e3f] text-slate-400 hover:text-white'}">
                                 ${c}
                             </button>
                         `).join('')}
@@ -4113,6 +4198,7 @@ async function saveSettingsChanges() {
             settingsState = hydrateSettingsFromBackend(data);
         }
         applyThemeMode(settingsState.quick.darkTheme);
+        applyAccentColor(settingsState.appearance.accentColor);
         settingsSnapshot = cloneSettings(settingsState);
         renderSettingsAll();
 
@@ -4143,6 +4229,7 @@ function bindSettingsFooterButtons() {
         cancelBtn.addEventListener('click', () => {
             settingsState = cloneSettings(settingsSnapshot);
             applyThemeMode(settingsState.quick.darkTheme);
+            applyAccentColor(settingsState.appearance.accentColor);
             renderSettingsAll();
         });
     }
