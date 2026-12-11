@@ -831,3 +831,57 @@ def execute_ai_action(payload: dict = Body(default={})):
     data["ai_logs"] = data["ai_logs"][:10]
     save_modules_store(data)
     return {"status": "ok", "label": label, "at": now_str}
+
+
+import urllib.request
+import urllib.error
+
+
+def _fetch_hub_json(path: str, timeout: float = 2.0):
+    url = f"http://127.0.0.1:8000{path}"
+    try:
+        req = urllib.request.Request(url, headers={"Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            if resp.status == 200:
+                return json.loads(resp.read().decode("utf-8"))
+    except Exception:
+        return None
+    return None
+
+
+@app.get("/api/hub/sync")
+def sync_from_dna_hub():
+    projects = _fetch_hub_json("/api/projects") or []
+    settings_payload = _fetch_hub_json("/api/settings") or {}
+    vps_settings = _fetch_hub_json("/api/vps/settings") or {}
+    hub_settings = settings_payload.get("settings", {}) if isinstance(settings_payload, dict) else {}
+
+    synced_domains = []
+    for idx, proj in enumerate(projects, start=1):
+        if not isinstance(proj, dict):
+            continue
+        dom = (proj.get("domain") or "").strip()
+        if not dom:
+            continue
+        synced_domains.append({
+            "id": proj.get("id") or f"hub-{idx}",
+            "name": proj.get("name") or dom,
+            "domain": dom,
+            "provider": vps_settings.get("provider") or "VPS",
+            "status": proj.get("status") or "Online",
+            "ssl_status": proj.get("ssl_status") or "Attivo",
+            "last_deploy": proj.get("last_deploy") or "",
+            "last_backup": proj.get("last_backup") or "",
+            "source": "dna_hub",
+        })
+
+    return {
+        "status": "ok",
+        "hub_reachable": bool(projects or hub_settings or vps_settings),
+        "theme": hub_settings.get("appearance", {}),
+        "company": hub_settings.get("company", {}),
+        "locale": hub_settings.get("locale", {}),
+        "vps_settings": vps_settings,
+        "projects": projects,
+        "domains_from_hub": synced_domains,
+    }
