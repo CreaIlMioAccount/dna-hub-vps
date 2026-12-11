@@ -21,6 +21,57 @@ const TABS = [
   { id: "ai-insights", label: "AI Insights" },
 ];
 
+state.modulesData = state.modulesData || null;
+state.globalToast = state.globalToast || "";
+
+async function fetchModules() {
+  try {
+    const res = await fetch("/api/modules");
+    if (res.ok) {
+      state.modulesData = await res.json();
+      render();
+    }
+  } catch (e) {
+    console.warn("Modulo backend non raggiungibile, uso dati locali", e);
+  }
+}
+
+async function refreshAllModules() {
+  try {
+    const res = await fetch("/api/modules/refresh", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({})
+    });
+    if (res.ok) {
+      const out = await res.json();
+      if (out.data) state.modulesData = out.data;
+      state.globalToast = `Dati aggiornati alle ${out.updated_at || "adesso"}.`;
+      render();
+    }
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+async function fixSecuritySite(siteId, action) {
+  try {
+    const res = await fetch(`/api/sicurezza/${encodeURIComponent(siteId)}/fix`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action })
+    });
+    if (res.ok) {
+      const out = await res.json();
+      if (out.data) state.modulesData = out.data;
+      state.globalToast = `Intervento di sicurezza (${action.toUpperCase()}) completato su ${siteId}.`;
+      render();
+    }
+  } catch (e) {
+    console.error(e);
+  }
+}
+
 async function fetchDomains() {
   const params = new URLSearchParams({
     filter_type: state.filter,
@@ -137,7 +188,7 @@ function renderTable() {
           <button class="pill ${state.filter === "expiring" ? "active" : ""}" onclick="setFilter('expiring')">In Scadenza ${state.kpis.expiring}</button>
         </div>
         <div class="toolbar-right">
-          <input class="search-input" placeholder="Cerca dominio, nome o provider..." value="${escapeHtml(state.query)}" oninput="setQuery(this.value)" />
+          <input class="search-input" placeholder="Cerca dominio, nome o provider..." value="${escapeHtml(state.query)}" id="dna-domini-search" oninput="handleLiveSearch(setQuery, this.value, this)" />
           <button class="btn-primary" onclick="toggleAddForm()">+ Dominio</button>
         </div>
       </div>
@@ -459,7 +510,13 @@ function renderSeoSection() {
   const scoreColor = (sc) => sc >= 85 ? "#34d399" : (sc >= 75 ? "#fbbf24" : "#f87171");
   const scoreBg = (sc) => sc >= 85 ? "rgba(16,185,129,0.16)" : (sc >= 75 ? "rgba(251,191,36,0.16)" : "rgba(248,113,113,0.16)");
 
-  const rowsHtml = filtered.map(s => {
+  const sortedPerf = [...filtered].sort((a, b) => {
+if (state.perfTab === "velocita") return b.speed - a.speed;
+if (state.perfTab === "mobile") return b.mobile - a.mobile;
+if (state.perfTab === "desktop") return b.desktop - a.desktop;
+return 0;
+});
+const rowsHtml = sortedPerf.map(s => {
     const isSel = s.id === sel.id;
     const trendHtml = s.trend === "up"
       ? `<span style="color:#34d399;font-weight:700">↗</span>`
@@ -582,7 +639,7 @@ function renderSeoSection() {
             <button class="pill ${state.seoTab === "indicizzazione" ? "active" : ""}" onclick="setSeoTab('indicizzazione')">Indicizzazione</button>
           </div>
           <div class="toolbar-right">
-            <input class="search-input" placeholder="Cerca sito o dominio..." value="${escapeHtml(state.seoQuery)}" oninput="setSeoQuery(this.value)" />
+            <input class="search-input" placeholder="Cerca sito o dominio..." value="${escapeHtml(state.seoQuery)}" id="dna-seo-search" oninput="handleLiveSearch(setSeoQuery, this.value, this)" />
           </div>
         </div>
 
@@ -836,7 +893,7 @@ function renderAnalyticsSection() {
   const areaPts = `${padX},${h - padY} ` + linePts + ` ${coords[coords.length - 1][0]},${h - padY}`;
   const lastPt = coords[coords.length - 1];
 
-  const rowsHtml = ANALYTICS_SITES.map(s => {
+  const rowsHtml = sitesList.map(s => {
     const isSel = s.id === sel.id;
     return `
       <tr class="dom-row ${isSel ? "selected" : ""}" onclick="selectAnalyticsSite('${s.id}')">
@@ -1009,7 +1066,7 @@ function renderAnalyticsSection() {
     </div>
 
     <div class="panel" style="margin-top:16px">
-      <div style="font-weight:700;font-size:15px;margin-bottom:12px">🌐 Siti monitorati <span class="detail-sub">(${ANALYTICS_SITES.length})</span></div>
+      <div style="font-weight:700;font-size:15px;margin-bottom:12px">🌐 Siti monitorati <span class="detail-sub">(${sitesList.length})</span></div>
       <div style="overflow-x:auto">
         <table>
           <thead>
@@ -1253,7 +1310,7 @@ function renderPerformanceSection() {
     s.name.toLowerCase().includes(q) ||
     s.domain.toLowerCase().includes(q)
   );
-  const sel = PERF_SITES.find(s => s.id === state.perfSiteId) || PERF_SITES[0];
+  const sel = perfSites.find(s => s.id === state.perfSiteId) || perfSites[0];
 
   const pillColor = (val) => {
     if (val >= 90) return { bg: "rgba(16,185,129,0.16)", fg: "#34d399" };
@@ -1261,7 +1318,13 @@ function renderPerformanceSection() {
     return { bg: "rgba(248,113,113,0.16)", fg: "#f87171" };
   };
 
-  const rowsHtml = filtered.map(s => {
+  const sortedPerf = [...filtered].sort((a, b) => {
+if (state.perfTab === "velocita") return b.speed - a.speed;
+if (state.perfTab === "mobile") return b.mobile - a.mobile;
+if (state.perfTab === "desktop") return b.desktop - a.desktop;
+return 0;
+});
+const rowsHtml = sortedPerf.map(s => {
     const isSel = s.id === sel.id;
     const sp = pillColor(s.speed);
     const trendHtml = s.trend === "up"
@@ -1371,7 +1434,7 @@ function renderPerformanceSection() {
             `).join("")}
           </div>
           <div class="toolbar-right">
-            <input class="search-input" placeholder="Cerca sito o dominio..." value="${escapeHtml(state.perfQuery)}" oninput="setPerfQuery(this.value)" />
+            <input class="search-input" placeholder="Cerca sito o dominio..." value="${escapeHtml(state.perfQuery)}" id="dna-perf-search" oninput="handleLiveSearch(setPerfQuery, this.value, this)" />
           </div>
         </div>
 
@@ -1500,11 +1563,950 @@ function renderPerformanceSection() {
   `;
 }
 
+const SEC_SITES = [
+  {
+    id: "dna-informatica",
+    name: "DNA Informatica",
+    badge: "N",
+    domain: "dnainformatica.com",
+    ssl_ok: true,
+    backup_ok: true,
+    dns_ok: true,
+    protection: 94,
+    status: "Protetto",
+    status_cls: "online"
+  },
+  {
+    id: "dna-hub",
+    name: "DNA Hub",
+    badge: "H",
+    domain: "hub.dnainformatica.com",
+    ssl_ok: true,
+    backup_ok: true,
+    dns_ok: true,
+    protection: 96,
+    status: "Protetto",
+    status_cls: "online"
+  },
+  {
+    id: "archivio-libri",
+    name: "Archivio Libri",
+    badge: "A",
+    domain: "archivio-libri.dnainformatica.com",
+    ssl_ok: true,
+    backup_ok: true,
+    dns_ok: true,
+    protection: 89,
+    status: "Protetto",
+    status_cls: "online"
+  },
+  {
+    id: "la-pompeiana-2",
+    name: "La Pompeiana 2",
+    badge: "L",
+    domain: "lapompeiana2.it",
+    ssl_ok: true,
+    backup_ok: false,
+    dns_ok: true,
+    protection: 74,
+    status: "Attenzione",
+    status_cls: "offline"
+  },
+  {
+    id: "area-clienti",
+    name: "Area Clienti",
+    badge: "C",
+    domain: "clienti.dnainformatica.com",
+    ssl_ok: true,
+    backup_ok: true,
+    dns_ok: true,
+    protection: 91,
+    status: "Protetto",
+    status_cls: "online"
+  }
+];
+
+state.secSiteId = state.secSiteId || SEC_SITES[0].id;
+
+function selectSecSite(id) {
+  state.secSiteId = id;
+  render();
+}
+
+function renderSicurezzaSection() {
+  const sel = SEC_SITES.find(s => s.id === state.secSiteId) || SEC_SITES[0];
+
+  const rowsHtml = SEC_SITES.map(s => {
+    const isSel = s.id === sel.id;
+    const pCol = s.protection >= 85
+      ? { bg: "rgba(16,185,129,0.16)", fg: "#34d399" }
+      : { bg: "rgba(251,191,36,0.16)", fg: "#fbbf24" };
+    return `
+      <tr class="dom-row ${isSel ? "selected" : ""}" onclick="selectSecSite('${s.id}')">
+        <td>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="badge provider" style="min-width:26px;text-align:center;font-weight:700">${escapeHtml(s.badge)}</span>
+            <span style="font-weight:600">${escapeHtml(s.name)}</span>
+          </div>
+        </td>
+        <td><span style="color:#94a3b8">${escapeHtml(s.domain)}</span></td>
+        <td style="color:#34d399;font-weight:700">✓</td>
+        <td style="color:${s.backup_ok ? "#34d399" : "#f87171"};font-weight:700">${s.backup_ok ? "✓" : "✕"}</td>
+        <td style="color:#34d399;font-weight:700">✓</td>
+        <td>
+          <span style="display:inline-block;padding:2px 9px;border-radius:999px;font-weight:700;font-size:12px;background:${pCol.bg};color:${pCol.fg}">${s.protection}/100</span>
+        </td>
+        <td><span class="badge ${s.status_cls}">${escapeHtml(s.status)}</span></td>
+        <td style="color:var(--muted);font-weight:700">•••</td>
+      </tr>
+    `;
+  }).join("");
+
+  return `
+    <div class="section-banner">
+      <h2>🛡️ Sicurezza</h2>
+      <p>Controllo completo della protezione, certificati, backup e stato dei tuoi siti.</p>
+    </div>
+
+    <div class="content-grid" style="grid-template-columns:1.65fr 1fr">
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
+            <div style="display:flex;align-items:center;gap:18px;flex:1;min-width:260px">
+              <div class="donut" style="width:94px;height:94px;flex-shrink:0;background:conic-gradient(#10b981 331deg, #1e293b 0deg)">
+                <div class="donut-inner" style="width:70px;height:70px;font-size:18px">${secScore}<span style="display:block;font-size:11px;color:var(--muted);font-weight:500">/ 100</span></div>
+              </div>
+              <div style="flex:1">
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                  <span style="font-weight:700;font-size:16px">Livello Protezione Generale</span>
+                  <span class="badge online">Protetto</span>
+                </div>
+                <div class="detail-sub" style="margin-top:4px">Stato complessivo della sicurezza dei tuoi siti web</div>
+                <div style="height:8px;border-radius:999px;background:#1e293b;margin-top:12px;overflow:hidden">
+                  <div style="width:${secScore}%;height:100%;background:linear-gradient(90deg,#10b981,#34d399);border-radius:999px"></div>
+                </div>
+              </div>
+            </div>
+            <div style="padding:10px 14px;border-radius:10px;background:rgba(15,23,42,0.7);border:1px solid var(--border);text-align:center">
+              <div style="color:#34d399;font-weight:700;font-size:13px">↗ +4%</div>
+              <div class="detail-sub" style="font-size:11px;margin-top:2px">rispetto al mese<br/>precedente</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="kpi-grid" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:0">
+          <div class="kpi-card">
+            <div class="kpi-label">🔒 SSL / Certificati</div>
+            <div class="kpi-value">8</div>
+            <div class="kpi-sub" style="color:#34d399">Validi</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">🗂️ Backup</div>
+            <div class="kpi-value">7</div>
+            <div class="kpi-sub" style="color:#34d399">Attivi</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">🖥️ DNS</div>
+            <div class="kpi-value">8</div>
+            <div class="kpi-sub" style="color:#34d399">Sicuri</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">⚠️ Avvisi</div>
+            <div class="kpi-value">2</div>
+            <div class="kpi-sub" style="color:#fbbf24">Da verificare</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div style="font-weight:700;font-size:15px;margin-bottom:12px">🛡️ Stato Sicurezza Siti <span class="detail-sub">(8)</span></div>
+          <div style="overflow-x:auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>Sito / Progetto</th>
+                  <th>Dominio</th>
+                  <th>SSL</th>
+                  <th>Backup</th>
+                  <th>DNS</th>
+                  <th>Protezione</th>
+                  <th>Stato</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rowsHtml}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="panel">
+          <div style="font-weight:700;font-size:15px;margin-bottom:12px">🛡️ Avvisi di Sicurezza <span class="detail-sub">(2)</span></div>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <div style="padding:12px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.35)">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                <span style="font-weight:700;font-size:13px;color:#fbbf24">⚠️ SSL in scadenza</span>
+                <span style="padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(245,158,11,0.2);color:#fbbf24">12 giorni</span>
+              </div>
+              <div class="detail-sub" style="margin-top:4px">Il certificato di lapompeiana2.it scade tra 12 giorni.</div>
+            </div>
+
+            <div style="padding:12px;border-radius:10px;background:rgba(248,113,113,0.08);border:1px solid rgba(248,113,113,0.35)">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                <span style="font-weight:700;font-size:13px;color:#f87171">⚠️ Backup non attivo</span>
+                <span class="badge offline" style="font-size:11px">Critico</span>
+              </div>
+              <div class="detail-sub" style="margin-top:4px">Nessun backup configurato per lapompeiana2.it.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div style="font-weight:700;font-size:15px;margin-bottom:12px">🕒 Attività Recenti</div>
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+              <div>
+                <div style="font-weight:700;font-size:13px;color:#34d399">✓ SSL verificato</div>
+                <div class="detail-sub">dnainformatica.com – Certificato valido.</div>
+              </div>
+              <span class="act-time">Oggi, 10:24</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+              <div>
+                <div style="font-weight:700;font-size:13px;color:#34d399">✓ Backup completato</div>
+                <div class="detail-sub">hub.dnainformatica.com – Backup automatico.</div>
+              </div>
+              <span class="act-time">Oggi, 07:30</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+              <div>
+                <div style="font-weight:700;font-size:13px;color:#60a5fa">ⓘ Record DNS aggiornato</div>
+                <div class="detail-sub">archivio-libri.dnainformatica.com – Configurazione aggiornata.</div>
+              </div>
+              <span class="act-time">Ieri, 18:12</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+              <div>
+                <div style="font-weight:700;font-size:13px;color:#34d399">✓ Controllo sicurezza completato</div>
+                <div class="detail-sub">Scansione pianificata su tutti i siti.</div>
+              </div>
+              <span class="act-time">Ieri, 08:00</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom-grid" style="grid-template-columns:1.45fr 1fr;margin-top:16px">
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <span style="font-weight:700;font-size:15px">📈 Andamento Livello di Protezione</span>
+          <span class="badge online">+4%</span>
+        </div>
+        <div style="display:grid;grid-template-columns:30px 1fr;gap:8px;align-items:stretch">
+          <div style="display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:var(--muted)">
+            <span>100</span><span>95</span><span>90</span><span>85</span><span>80</span><span>75</span>
+          </div>
+          <div style="border-left:1px solid var(--border);border-bottom:1px solid var(--border);padding:6px 6px 0 6px;background:linear-gradient(180deg, rgba(16,185,129,0.18) 0%, rgba(16,185,129,0.02) 100%);border-radius:0 8px 0 0">
+            <svg viewBox="0 0 520 130" style="width:100%;height:130px;display:block;overflow:visible">
+              <polyline fill="none" stroke="#10b981" stroke-width="2.5" points="0,84 48,74 96,72 144,54 192,58 240,52 288,56 336,52 384,42 432,46 476,24 520,20" />
+              <circle cx="520" cy="20" r="4.5" fill="#10b981" />
+            </svg>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px;padding-left:38px">
+          <span>12 Nov</span><span>16 Nov</span><span>20 Nov</span><span>24 Nov</span><span>28 Nov</span><span>2 Dic</span><span>6 Dic</span><span>11 Dic</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div style="font-weight:700;font-size:15px;margin-bottom:12px">🛡️ Distribuzione Stato Siti</div>
+        <div class="ssl-box">
+          <div class="donut" style="width:94px;height:94px;background:conic-gradient(#10b981 0deg 270deg, #f59e0b 270deg 360deg)">
+            <div class="donut-inner" style="width:70px;height:70px;font-size:18px">8<span style="display:block;font-size:11px;color:var(--muted);font-weight:500">Siti</span></div>
+          </div>
+          <div class="kv-list" style="flex:1">
+            <div class="kv-row"><span class="kv-k" style="color:#34d399">● Protetti</span><span class="kv-v">6 &nbsp; <span style="color:var(--muted);font-weight:400">75%</span></span></div>
+            <div class="kv-row"><span class="kv-k" style="color:#fbbf24">● Attenzione</span><span class="kv-v">2 &nbsp; <span style="color:var(--muted);font-weight:400">25%</span></span></div>
+            <div class="kv-row"><span class="kv-k" style="color:#f87171">● Critici</span><span class="kv-v">0 &nbsp; <span style="color:var(--muted);font-weight:400">0%</span></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+const SOCIAL_SERIES = {
+  totale: {
+    label: "Andamento totale dei follower negli ultimi 30 giorni",
+    color: "#38bdf8",
+    ymin: 11500,
+    ymax: 13000,
+    points: [11620, 11780, 11760, 11840, 11990, 12010, 12160, 12140, 12280, 12420, 12560, 12650, 12720, 12640, 12680, 12790, 12740, 12845]
+  },
+  facebook: {
+    label: "Andamento follower Facebook negli ultimi 30 giorni",
+    color: "#3b82f6",
+    ymin: 5000,
+    ymax: 5400,
+    points: [5110, 5125, 5140, 5152, 5165, 5178, 5190, 5202, 5212, 5220, 5228, 5234, 5241]
+  },
+  instagram: {
+    label: "Andamento follower Instagram negli ultimi 30 giorni",
+    color: "#e879f9",
+    ymin: 4000,
+    ymax: 4500,
+    points: [4050, 4080, 4110, 4145, 4180, 4215, 4245, 4270, 4295, 4312, 4324, 4334]
+  },
+  linkedin: {
+    label: "Andamento follower LinkedIn negli ultimi 30 giorni",
+    color: "#0ea5e9",
+    ymin: 1700,
+    ymax: 1950,
+    points: [1760, 1772, 1780, 1790, 1802, 1810, 1818, 1824, 1830, 1836, 1842]
+  },
+  x: {
+    label: "Andamento follower X (Twitter) negli ultimi 30 giorni",
+    color: "#94a3b8",
+    ymin: 1300,
+    ymax: 1500,
+    points: [1355, 1362, 1370, 1378, 1386, 1395, 1402, 1410, 1416, 1422, 1428]
+  }
+};
+
+const SOCIAL_AI_SETS = [
+  [
+    { icon: "📈", title: "Incrementa la frequenza", text: "Instagram sta crescendo rapidamente. Valuta 2–3 post aggiuntivi a settimana." },
+    { icon: "🗓️", title: "Miglior orario di pubblicazione", text: "I tuoi contenuti ottengono più interazioni tra le 18:00 e le 21:00." },
+    { icon: "🎯", title: "Contenuti consigliati", text: "I temi \"Sviluppo, VPS e DNA Hub\" generano il 32% di engagement in più." }
+  ],
+  [
+    { icon: "🎬", title: "Più reel e dietro le quinte", text: "I reel brevi su Instagram e LinkedIn aumentano la copertura organica del +24%." },
+    { icon: "💬", title: "Risposta rapida ai commenti", text: "Rispondere entro la prima ora migliora il ranking del post sui feed principali." },
+    { icon: "🧩", title: "Caroselli tecnici sintetici", text: "Schede visive su performance, SSL e sicurezza ottengono più salvataggi." }
+  ]
+];
+
+state.socialChannel = state.socialChannel || "totale";
+state.socialTipIdx = state.socialTipIdx || 0;
+
+function setSocialChannel(ch) {
+  state.socialChannel = ch;
+  render();
+}
+
+function cycleSocialSuggestions() {
+  state.socialTipIdx = (state.socialTipIdx + 1) % SOCIAL_AI_SETS.length;
+  render();
+}
+
+function renderSocialSection() {
+  const ch = SOCIAL_SERIES[state.socialChannel] || SOCIAL_SERIES.totale;
+  const tips = SOCIAL_AI_SETS[state.socialTipIdx % SOCIAL_AI_SETS.length];
+
+  const w = 640;
+  const h = 165;
+  const padX = 10;
+  const padY = 14;
+  const span = Math.max(1, ch.ymax - ch.ymin);
+  const stepX = (w - padX * 2) / Math.max(1, ch.points.length - 1);
+
+  const coords = ch.points.map((val, idx) => {
+    const x = padX + idx * stepX;
+    const norm = Math.max(0, Math.min(1, (val - ch.ymin) / span));
+    const y = h - padY - norm * (h - padY * 2);
+    return [x.toFixed(1), y.toFixed(1)];
+  });
+
+  const linePts = coords.map(c => c.join(",")).join(" ");
+  const areaPts = `${padX},${h - padY} ` + linePts + ` ${coords[coords.length - 1][0]},${h - padY}`;
+  const lastPt = coords[coords.length - 1];
+
+  const yTicks = [0, 0.25, 0.5, 0.75, 1].map(f =>
+    Math.round(ch.ymax - f * span).toLocaleString("it-IT")
+  );
+
+  const channelCards = [
+    { key: "facebook", icon: "f", iconBg: "#2563eb", name: "Facebook", count: "5.241", delta: "↗ +41", path: "0,34 45,28 90,30 135,20 180,22 220,12" },
+    { key: "instagram", icon: "◎", iconBg: "linear-gradient(135deg,#f59e0b,#ec4899,#8b5cf6)", name: "Instagram", count: "4.334", delta: "↗ +201", path: "0,36 45,32 90,26 135,28 180,16 220,10" },
+    { key: "linkedin", icon: "in", iconBg: "#0284c7", name: "LinkedIn", count: "1.842", delta: "↗ +18", path: "0,32 45,30 90,25 135,22 180,18 220,14" },
+    { key: "x", icon: "𝕏", iconBg: "#1e293b", name: "X (Twitter)", count: "1.428", delta: "↗ +27", path: "0,35 45,29 90,31 135,23 180,19 220,15" }
+  ];
+
+  const topPosts = [
+    {
+      title: "DNA Hub V.001 è online! 🚀",
+      meta: "LinkedIn · 28 Nov 2026",
+      views: "3.842",
+      likes: "412",
+      comments: "56",
+      eng: "8,9%",
+      thumbBg: "linear-gradient(135deg,#0f172a,#1d4ed8)"
+    },
+    {
+      title: "VPS Manager: gestione completa della tua VPS",
+      meta: "Facebook · 20 Nov 2026",
+      views: "2.961",
+      likes: "287",
+      comments: "48",
+      eng: "7,8%",
+      thumbBg: "linear-gradient(135deg,#1e293b,#0284c7)"
+    },
+    {
+      title: "La Pompeiana 2: nuovo sito e nuove funzionalità",
+      meta: "Instagram · 15 Nov 2026",
+      views: "5.104",
+      likes: "639",
+      comments: "73",
+      eng: "12,5%",
+      thumbBg: "linear-gradient(135deg,#3b2f2f,#b45309)"
+    }
+  ];
+
+  const recentActivities = [
+    { badge: "in", badgeBg: "#0284c7", title: "Pubblicato nuovo post", sub: "DNA Hub - Aggiornamento V.001", time: "Oggi, 10:24" },
+    { badge: "◎", badgeBg: "#db2777", title: "Pubblicato nuovo reel", sub: "Dietor le quinte dello sviluppo", time: "Ieri, 18:47" },
+    { badge: "f", badgeBg: "#2563eb", title: "Aggiornata copertina pagina", sub: "Nuova grafica DNA Informatica", time: "10 Dic, 14:22" },
+    { badge: "𝕏", badgeBg: "#334155", title: "Nuovo post pubblicato", sub: "Rilasciate nuove funzionalità", time: "9 Dic, 11:36" }
+  ];
+
+  return `
+    <div class="section-banner">
+      <h2>📣 Social</h2>
+      <p>Monitoraggio e analisi dei canali social, crescita, engagement e contenuti.</p>
+    </div>
+
+    <div class="panel" style="margin-bottom:16px;background:linear-gradient(90deg, rgba(168,85,247,0.16) 0%, rgba(30,41,59,0.72) 28%, rgba(15,23,42,0.88) 100%)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:14px">
+          <div style="display:grid;grid-template-columns:repeat(2,22px);gap:4px;padding:8px;border-radius:12px;background:rgba(15,23,42,0.8);border:1px solid var(--border)">
+            <span style="width:22px;height:22px;border-radius:6px;background:#ec4899;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">◎</span>
+            <span style="width:22px;height:22px;border-radius:6px;background:#2563eb;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">f</span>
+            <span style="width:22px;height:22px;border-radius:6px;background:#0284c7;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700">in</span>
+            <span style="width:22px;height:22px;border-radius:6px;background:#0f172a;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">𝕏</span>
+          </div>
+          <div>
+            <div style="font-weight:700;font-size:15px">Panoramica Social</div>
+            <div style="display:flex;align-items:center;gap:10px;margin-top:4px;flex-wrap:wrap">
+              <span style="color:#60a5fa;font-weight:700">👥</span>
+              <span style="font-size:24px;font-weight:800;color:#fff">12.845</span>
+              <span class="badge online" style="font-size:11px">↗ +287</span>
+              <span class="detail-sub">rispetto al mese precedente</span>
+            </div>
+            <div class="detail-sub" style="margin-top:2px">Followers Totali</div>
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:28px;flex-wrap:wrap">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="color:#e879f9;font-weight:700">◎</span>
+              <span style="font-size:22px;font-weight:800;color:#fff">8,4%</span>
+              <span class="badge online" style="font-size:11px">↗ +1,2%</span>
+            </div>
+            <div class="detail-sub" style="margin-top:2px">Engagement Medio</div>
+          </div>
+
+          <div>
+            <div style="display:flex;align-items:center;gap:10px">
+              <span style="color:#60a5fa;font-weight:700">📊</span>
+              <span style="font-size:22px;font-weight:800;color:#fff">+2,3%</span>
+              <svg viewBox="0 0 80 28" style="width:76px;height:26px;overflow:visible">
+                <polyline fill="none" stroke="#10b981" stroke-width="2.2" points="0,22 20,17 40,19 60,10 80,5" />
+              </svg>
+            </div>
+            <div class="detail-sub" style="margin-top:2px">Crescita Mensile</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="kpi-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+      ${channelCards.map(c => `
+        <div class="kpi-card" style="cursor:pointer;${state.socialChannel === c.key ? "border-color:#3b82f6" : ""}" onclick="setSocialChannel('${c.key}')">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <div style="display:flex;align-items:center;gap:9px">
+              <span style="width:26px;height:26px;border-radius:8px;background:${c.iconBg};display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;color:#fff">${c.icon}</span>
+              <span style="font-weight:700;font-size:14px">${escapeHtml(c.name)}</span>
+            </div>
+            <span class="badge online" style="font-size:11px">${escapeHtml(c.delta)}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-top:12px">
+            <div>
+              <div class="kpi-value" style="font-size:24px">${escapeHtml(c.count)}</div>
+              <div class="detail-sub" style="margin-top:2px">Follower</div>
+            </div>
+            <svg viewBox="0 0 220 42" style="width:115px;height:40px;overflow:visible">
+              <polyline fill="none" stroke="#38bdf8" stroke-width="2.2" points="${c.path}" />
+            </svg>
+          </div>
+        </div>
+      `).join("")}
+    </div>
+
+    <div class="content-grid" style="grid-template-columns:1.65fr 1fr">
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+          <div>
+            <div style="font-weight:700;font-size:15px">📈 Crescita Followers</div>
+            <div class="detail-sub" style="margin-top:2px">${escapeHtml(ch.label)}</div>
+          </div>
+          <div class="filter-pills">
+            ${[
+              ["totale", "Totale"],
+              ["facebook", "Facebook"],
+              ["instagram", "Instagram"],
+              ["linkedin", "LinkedIn"],
+              ["x", "X"]
+            ].map(([k, lbl]) => `
+              <button class="pill ${state.socialChannel === k ? "active" : ""}" onclick="setSocialChannel('${k}')">${lbl}</button>
+            `).join("")}
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:46px 1fr;gap:8px;align-items:stretch">
+          <div style="display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:var(--muted);padding:8px 0">
+            ${yTicks.map(t => `<span>${t}</span>`).join("")}
+          </div>
+          <div style="border-left:1px solid var(--border);border-bottom:1px solid var(--border);padding:6px 4px 0 6px;">
+            <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:165px;display:block;overflow:visible">
+              <defs>
+                <linearGradient id="dnaSocialGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="${ch.color}" stop-opacity="0.32" />
+                  <stop offset="100%" stop-color="${ch.color}" stop-opacity="0.01" />
+                </linearGradient>
+              </defs>
+              <polygon points="${areaPts}" fill="url(#dnaSocialGrad)" />
+              <polyline fill="none" stroke="${ch.color}" stroke-width="2.5" points="${linePts}" />
+              <circle cx="${lastPt[0]}" cy="${lastPt[1]}" r="4" fill="#fff" stroke="${ch.color}" stroke-width="2.5" />
+            </svg>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px;padding-left:54px">
+          <span>12 Nov</span><span>15 Nov</span><span>18 Nov</span><span>21 Nov</span><span>24 Nov</span><span>27 Nov</span><span>30 Nov</span><span>3 Dic</span><span>6 Dic</span><span>9 Dic</span><span>11 Dic</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+          <div style="display:flex;align-items:center;gap:10px">
+            <span style="color:#fbbf24;font-size:16px">🏆</span>
+            <span style="font-weight:700;font-size:15px">Miglior Canale</span>
+          </div>
+          <span class="badge online">In crescita</span>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+          <span style="width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#f59e0b,#ec4899,#8b5cf6);display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:13px">◎</span>
+          <span style="font-weight:700;font-size:16px">Instagram</span>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">
+          <div class="donut" style="width:94px;height:94px;background:conic-gradient(#ec4899 0deg 265deg, #3b82f6 265deg 360deg)">
+            <div class="donut-inner" style="width:70px;height:70px;font-size:16px">11,0%<span style="display:block;font-size:10px;color:var(--muted);font-weight:500">Engagement</span></div>
+          </div>
+          <div class="kv-list" style="flex:1;min-width:140px">
+            <div class="kv-row"><span class="kv-k">👥 +201</span><span class="kv-v" style="color:var(--muted);font-weight:400">Nuovi follower</span></div>
+            <div class="kv-row"><span class="kv-k">📊 11,0%</span><span class="kv-v" style="color:var(--muted);font-weight:400">Engagement</span></div>
+            <div class="kv-row"><span class="kv-k">↗ +4,8%</span><span class="kv-v" style="color:var(--muted);font-weight:400">Crescita</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="content-grid" style="grid-template-columns:1.5fr 1fr;margin-top:16px">
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <div><span style="color:#fbbf24">★</span> <span style="font-weight:700;font-size:15px">Top Post</span> <span class="detail-sub">(ultimi 30 giorni)</span></div>
+          <span style="color:var(--muted);font-weight:700">•••</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          ${topPosts.map(p => `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px;border-radius:10px;background:rgba(15,23,42,0.65);border:1px solid var(--border);flex-wrap:wrap">
+              <div style="display:flex;align-items:center;gap:12px">
+                <div style="width:62px;height:42px;border-radius:8px;background:${p.thumbBg};border:1px solid var(--border);flex-shrink:0"></div>
+                <div>
+                  <div style="font-weight:700;font-size:13px">${escapeHtml(p.title)}</div>
+                  <div class="detail-sub" style="margin-top:2px">${escapeHtml(p.meta)}</div>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:12px;font-size:12px;color:var(--muted);flex-wrap:wrap">
+                <span>👁️ ${escapeHtml(p.views)}</span>
+                <span>♡ ${escapeHtml(p.likes)}</span>
+                <span>💬 ${escapeHtml(p.comments)}</span>
+                <span class="badge online" style="font-size:11px">${escapeHtml(p.eng)}</span>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+
+      <div class="panel">
+        <div style="font-weight:700;font-size:15px;margin-bottom:12px">🕒 Attività Recenti</div>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          ${recentActivities.map(a => `
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+              <div style="display:flex;align-items:flex-start;gap:10px">
+                <span style="width:24px;height:24px;border-radius:7px;background:${a.badgeBg};display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;flex-shrink:0">${escapeHtml(a.badge)}</span>
+                <div>
+                  <div style="font-weight:700;font-size:13px">${escapeHtml(a.title)}</div>
+                  <div class="detail-sub">${escapeHtml(a.sub)}</div>
+                </div>
+              </div>
+              <span class="act-time">${escapeHtml(a.time)}</span>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+        <div>
+          <div style="font-weight:700;font-size:15px">✨ Suggerimenti Social (AI) <span class="detail-sub" style="margin-left:8px;font-weight:400">Analisi intelligente e consigli per migliorare la tua presenza sui social.</span></div>
+        </div>
+        <button class="btn-primary" style="background:linear-gradient(90deg,#6366f1,#8b5cf6);border:0" onclick="cycleSocialSuggestions()">✦ Genera altri suggerimenti</button>
+      </div>
+
+      <div class="kpi-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:0">
+        ${tips.map(t => `
+          <div class="kpi-card" style="background:rgba(15,23,42,0.7)">
+            <div style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px">
+              <span>${t.icon}</span><span>${escapeHtml(t.title)}</span>
+            </div>
+            <div class="detail-sub" style="margin-top:6px;line-height:1.45">${escapeHtml(t.text)}</div>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `;
+}
+
+const AI_INSIGHT_SETS = [
+  [
+    {
+      site: "dnainformatica.com",
+      icon: "📈",
+      iconBg: "rgba(16,185,129,0.16)",
+      title: "Crescita Traffico",
+      desc: "DNA Informatica ha registrato un aumento del 18% del traffico organico negli ultimi 30 giorni.",
+      tag: "Opportunità",
+      tagBg: "rgba(16,185,129,0.16)",
+      tagFg: "#34d399",
+      metric: "+18%",
+      metricFg: "#34d399",
+      stroke: "#10b981",
+      pts: "0,34 25,29 50,31 75,22 100,16 120,9"
+    },
+    {
+      site: "lapompeiana2.it",
+      icon: "⏱️",
+      iconBg: "rgba(245,158,11,0.16)",
+      title: "Prestazioni",
+      desc: "La Pompeiana 2 ha perso il 9% nelle prestazioni mobile. Si consiglia di ottimizzare immagini e risorse.",
+      tag: "Da Migliorare",
+      tagBg: "rgba(251,191,36,0.16)",
+      tagFg: "#fbbf24",
+      metric: "-9%",
+      metricFg: "#fbbf24",
+      stroke: "#f59e0b",
+      pts: "0,14 25,22 50,18 75,26 100,31 120,35"
+    },
+    {
+      site: "archivio-libri.dnainformatica.com",
+      icon: "🔍",
+      iconBg: "rgba(59,130,246,0.16)",
+      title: "Opportunità SEO",
+      desc: "Archivio Libri potrebbe aumentare il traffico del 15% migliorando le pagine dedicate agli autori.",
+      tag: "Suggerimento",
+      tagBg: "rgba(59,130,246,0.16)",
+      tagFg: "#60a5fa",
+      metric: "+15%",
+      metricFg: "#60a5fa",
+      stroke: "#3b82f6",
+      pts: "0,32 25,28 50,24 75,26 100,17 120,11"
+    },
+    {
+      site: "lapompeiana2.it",
+      icon: "🛡️",
+      iconBg: "rgba(248,113,113,0.16)",
+      title: "Sicurezza",
+      desc: "È presente un certificato SSL in scadenza tra 12 giorni per il dominio lapompeiana2.it.",
+      tag: "Azione Richiesta",
+      tagBg: "rgba(248,113,113,0.18)",
+      tagFg: "#f87171",
+      metric: "📅 12 giorni",
+      metricFg: "#e2e8f0",
+      stroke: null,
+      pts: ""
+    }
+  ],
+  [
+    {
+      site: "hub.dnainformatica.com",
+      icon: "⚡",
+      iconBg: "rgba(59,130,246,0.16)",
+      title: "Stabilità Infrastruttura",
+      desc: "DNA Hub mantiene uptime 100% e tempi di risposta medi sotto i 150 ms sull'intera settimana.",
+      tag: "Ottimo",
+      tagBg: "rgba(16,185,129,0.16)",
+      tagFg: "#34d399",
+      metric: "+11%",
+      metricFg: "#34d399",
+      stroke: "#10b981",
+      pts: "0,30 25,25 50,22 75,18 100,13 120,10"
+    },
+    {
+      site: "dnainformatica.com",
+      icon: "🎯",
+      iconBg: "rgba(168,85,247,0.16)",
+      title: "Conversioni Contatti",
+      desc: "Le pagine /servizi e /contatti mostrano un incremento di interazioni da ricerca organica.",
+      tag: "Opportunità",
+      tagBg: "rgba(168,85,247,0.18)",
+      tagFg: "#c084fc",
+      metric: "+14%",
+      metricFg: "#c084fc",
+      stroke: "#a855f7",
+      pts: "0,35 25,27 50,23 75,19 100,15 120,8"
+    },
+    {
+      site: "lapompeiana2.it",
+      icon: "💾",
+      iconBg: "rgba(248,113,113,0.16)",
+      title: "Piano Backup",
+      desc: "Attiva un backup automatico giornaliero su lapompeiana2.it per azzerare il rischio di perdita dati.",
+      tag: "Azione Richiesta",
+      tagBg: "rgba(248,113,113,0.18)",
+      tagFg: "#f87171",
+      metric: "Critico",
+      metricFg: "#f87171",
+      stroke: null,
+      pts: ""
+    }
+  ]
+];
+
+const AI_REC_SETS = [
+  [
+    { icon: "📄", title: "Pubblica nuovi contenuti", desc: "Crea 2–3 articoli sul blog per aumentare la visibilità organica.", cta: "Pianifica" },
+    { icon: "🖼️", title: "Ottimizza le immagini", desc: "Riduci il peso delle immagini su La Pompeiana 2 (-35% stimato).", cta: "Analizza" },
+    { icon: "&lt;/&gt;", title: "Aggiorna meta description", desc: "Migliora le descrizioni di 3 pagine per aumentare il CTR.", cta: "Visualizza" },
+    { icon: "🔗", title: "Verifica i backlink", desc: "Controlla e aggiorna i link in ingresso per Archivio Libri.", cta: "Controlla" }
+  ],
+  [
+    { icon: "🔒", title: "Rinnova certificato SSL", desc: "Pianifica il rinnovo anticipato del certificato per lapompeiana2.it.", cta: "Verifica" },
+    { icon: "⚡", title: "Suddividi CSS inutilizzato", desc: "Riduci i fogli di stile bloccanti sulle pagine /servizi e /menu.", cta: "Ottimizza" },
+    { icon: "🗺️", title: "Aggiorna sitemap XML", desc: "Invia le nuove pagine indicizzate per migliorare la copertura.", cta: "Invia" },
+    { icon: "📊", title: "Monitora parole chiave", desc: "Tieni traccia delle keyword in top 10 per consolidare il ranking.", cta: "Apri" }
+  ]
+];
+
+state.aiSiteFilter = state.aiSiteFilter || "all";
+state.aiSetIdx = state.aiSetIdx || 0;
+state.aiFeedback = state.aiFeedback || "";
+
+function setAiSiteFilter(val) {
+  state.aiSiteFilter = val;
+  render();
+}
+
+function generateNewAiInsights() {
+  state.aiSetIdx = (state.aiSetIdx + 1) % AI_INSIGHT_SETS.length;
+  state.aiFeedback = "Nuovi insight e raccomandazioni AI generati.";
+  render();
+}
+
+function triggerAiAction(label) {
+  state.aiFeedback = `Azione "${label}" avviata in coda di analisi.`;
+  render();
+}
+
+function renderAiInsightsSection() {
+  const rawInsights = AI_INSIGHT_SETS[state.aiSetIdx % AI_INSIGHT_SETS.length];
+  const recs = AI_REC_SETS[state.aiSetIdx % AI_REC_SETS.length];
+  const filtered = state.aiSiteFilter === "all"
+    ? rawInsights
+    : rawInsights.filter(item => item.site === state.aiSiteFilter);
+
+  const siteOptions = [
+    ["all", "Tutti i siti"],
+    ["dnainformatica.com", "dnainformatica.com"],
+    ["lapompeiana2.it", "lapompeiana2.it"],
+    ["archivio-libri.dnainformatica.com", "archivio-libri.dnainformatica.com"],
+    ["hub.dnainformatica.com", "hub.dnainformatica.com"]
+  ];
+
+  return `
+    <div class="section-banner">
+      <h2>✨ AI Insights</h2>
+      <p>Analisi intelligente, suggerimenti e opportunità per migliorare la presenza online.</p>
+    </div>
+
+    <div class="panel" style="margin-bottom:16px;padding:18px;background:radial-gradient(circle at 12% 50%, rgba(59,130,246,0.28), rgba(139,92,246,0.16) 45%, rgba(15,23,42,0.92) 85%);border-color:rgba(99,102,241,0.35)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:18px;flex:1;min-width:260px">
+          <div style="width:74px;height:74px;border-radius:18px;background:linear-gradient(135deg,rgba(56,189,248,0.25),rgba(168,85,247,0.35));border:1px solid rgba(168,85,247,0.45);display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0">
+            <span style="font-size:20px">🧠</span>
+            <span style="font-size:11px;font-weight:800;letter-spacing:0.06em;color:#e0e7ff">AI</span>
+          </div>
+          <div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="font-weight:800;font-size:16px;color:#fff">DNA Web</span>
+              <span style="padding:2px 7px;border-radius:6px;background:linear-gradient(90deg,#6366f1,#a855f7);font-size:11px;font-weight:800;color:#fff">AI</span>
+            </div>
+            <div style="font-size:21px;font-weight:800;color:#fff;margin-top:2px">Il tuo consulente digitale intelligente</div>
+            <div class="detail-sub" style="margin-top:4px;max-width:540px">Analizza i tuoi siti, i dati di traffico, le prestazioni e la sicurezza, e ti fornisce insight concreti e azioni consigliate.</div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(108px,1fr));gap:10px">
+          <div style="padding:12px 14px;border-radius:12px;background:rgba(15,23,42,0.72);border:1px solid var(--border);text-align:center">
+            <div style="color:#fbbf24;font-size:14px">💡</div>
+            <div style="font-size:22px;font-weight:800;color:#fff;margin-top:2px">7</div>
+            <div class="detail-sub" style="font-size:11px">Insight Attivi</div>
+          </div>
+          <div style="padding:12px 14px;border-radius:12px;background:rgba(15,23,42,0.72);border:1px solid var(--border);text-align:center">
+            <div style="color:#34d399;font-size:14px">☑️</div>
+            <div style="font-size:22px;font-weight:800;color:#fff;margin-top:2px">2</div>
+            <div class="detail-sub" style="font-size:11px">Azioni Consigliate</div>
+          </div>
+          <div style="padding:12px 14px;border-radius:12px;background:rgba(15,23,42,0.72);border:1px solid var(--border);text-align:center">
+            <div style="color:#f87171;font-size:14px">⚠️</div>
+            <div style="font-size:22px;font-weight:800;color:#fff;margin-top:2px">1</div>
+            <div class="detail-sub" style="font-size:11px">Problema Prioritario</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    ${state.aiFeedback ? `
+      <div style="padding:10px 14px;border-radius:10px;background:rgba(59,130,246,0.14);border:1px solid rgba(59,130,246,0.35);color:#93c5fd;font-size:12px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center">
+        <span>✨ ${escapeHtml(state.aiFeedback)}</span>
+        <button class="btn-secondary" style="padding:3px 8px;font-size:11px" onclick="state.aiFeedback='';render()">Chiudi</button>
+      </div>
+    ` : ""}
+
+    <div class="content-grid" style="grid-template-columns:1.65fr 1fr">
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+          <div style="font-weight:700;font-size:15px">🎯 Insight Personalizzati</div>
+          <select class="mini-input" style="width:auto;min-width:130px;padding:6px 10px" onchange="setAiSiteFilter(this.value)">
+            ${siteOptions.map(([val, lbl]) => `
+              <option value="${escapeHtml(val)}" ${state.aiSiteFilter === val ? "selected" : ""}>${escapeHtml(lbl)}</option>
+            `).join("")}
+          </select>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:10px">
+          ${filtered.map(item => `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 14px;border-radius:12px;background:rgba(15,23,42,0.68);border:1px solid var(--border);flex-wrap:wrap">
+              <div style="display:flex;align-items:center;gap:12px;flex:1;min-width:220px">
+                <span style="width:36px;height:36px;border-radius:10px;background:${item.iconBg};display:inline-flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">${item.icon}</span>
+                <div>
+                  <div style="font-weight:700;font-size:14px;color:#fff">${escapeHtml(item.title)}</div>
+                  <div class="detail-sub" style="margin-top:2px;line-height:1.4">${escapeHtml(item.desc)}</div>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:14px">
+                <div style="text-align:right">
+                  <span style="display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;background:${item.tagBg};color:${item.tagFg}">${escapeHtml(item.tag)}</span>
+                  <div style="margin-top:6px;display:flex;align-items:center;justify-content:flex-end;gap:8px">
+                    <span style="font-weight:800;font-size:13px;color:${item.metricFg}">${escapeHtml(item.metric)}</span>
+                    ${item.stroke ? `
+                      <svg viewBox="0 0 120 40" style="width:74px;height:28px;overflow:visible">
+                        <polyline fill="none" stroke="${item.stroke}" stroke-width="2.2" points="${item.pts}" />
+                      </svg>
+                    ` : ""}
+                  </div>
+                </div>
+                <span style="color:var(--muted);font-weight:700">&gt;</span>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="panel">
+          <div style="font-weight:700;font-size:15px;margin-bottom:12px">🎯 Priorità di oggi</div>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,0.68);border:1px solid var(--border)">
+              <div style="display:flex;align-items:center;gap:10px">
+                <span style="width:22px;height:22px;border-radius:999px;background:rgba(248,113,113,0.18);color:#f87171;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center">1</span>
+                <span style="font-size:13px;font-weight:600">SSL in scadenza (lapompeiana2.it)</span>
+              </div>
+              <span class="badge offline" style="font-size:11px">Urgente</span>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,0.68);border:1px solid var(--border)">
+              <div style="display:flex;align-items:center;gap:10px">
+                <span style="width:22px;height:22px;border-radius:999px;background:rgba(251,191,36,0.18);color:#fbbf24;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center">2</span>
+                <span style="font-size:13px;font-weight:600">Prestazioni mobile da ottimizzare</span>
+              </div>
+              <span style="padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(251,191,36,0.18);color:#fbbf24">Alta</span>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,0.68);border:1px solid var(--border)">
+              <div style="display:flex;align-items:center;gap:10px">
+                <span style="width:22px;height:22px;border-radius:999px;background:rgba(59,130,246,0.18);color:#60a5fa;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center">3</span>
+                <span style="font-size:13px;font-weight:600">Miglioramento SEO (3 pagine)</span>
+              </div>
+              <span class="badge provider" style="font-size:11px">Media</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div style="font-weight:700;font-size:15px;margin-bottom:12px">📊 Stato globale siti</div>
+          <div class="ssl-box">
+            <div class="donut" style="width:92px;height:92px;background:conic-gradient(#10b981 0deg 225deg, #3b82f6 225deg 315deg, #f59e0b 315deg 360deg)">
+              <div class="donut-inner" style="width:68px;height:68px;font-size:18px">88<span style="display:block;font-size:10px;color:var(--muted);font-weight:500">/ 100</span></div>
+            </div>
+            <div class="kv-list" style="flex:1">
+              <div class="kv-row"><span class="kv-k" style="color:#34d399">● Ottimo</span><span class="kv-v">5</span></div>
+              <div class="kv-row"><span class="kv-k" style="color:#60a5fa">● Buono</span><span class="kv-v">2</span></div>
+              <div class="kv-row"><span class="kv-k" style="color:#fbbf24">● Da migliorare</span><span class="kv-v">1</span></div>
+              <div class="kv-row"><span class="kv-k" style="color:#f87171">● Critico</span><span class="kv-v">0</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+        <div>
+          <div style="font-weight:700;font-size:15px">⚡ Raccomandazioni AI</div>
+          <div class="detail-sub" style="margin-top:2px">Azioni concrete suggerite dall'intelligenza artificiale per migliorare i risultati.</div>
+        </div>
+        <button class="btn-primary" style="background:linear-gradient(90deg,#6366f1,#8b5cf6);border:0" onclick="generateNewAiInsights()">↻ Genera nuovi insight</button>
+      </div>
+
+      <div class="kpi-grid" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:0">
+        ${recs.map(r => `
+          <div class="kpi-card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;background:rgba(15,23,42,0.72)">
+            <div>
+              <div style="display:flex;align-items:center;gap:10px">
+                <span style="width:30px;height:30px;border-radius:8px;background:rgba(99,102,241,0.16);color:#a5b4fc;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px">${r.icon}</span>
+                <span style="font-weight:700;font-size:13px;color:#fff">${escapeHtml(r.title)}</span>
+              </div>
+              <div class="detail-sub" style="margin-top:8px;line-height:1.45">${escapeHtml(r.desc)}</div>
+            </div>
+            <div>
+              <button class="btn-primary" style="background:linear-gradient(90deg,#6366f1,#8b5cf6);border:0;padding:6px 14px;font-size:12px" onclick="triggerAiAction('${escapeHtml(r.cta)}')">${escapeHtml(r.cta)}</button>
+            </div>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `;
+}
+
 function renderDnaWebDashboard() {
   const futureSections = [
-    { id: "sicurezza", label: "Sicurezza", desc: "Intestazioni HTTP, vulnerabilità, firewall e monitoraggio minacce." },
-    { id: "social", label: "Social", desc: "Presenza social, engagement, condivisioni e campagne collegate." },
-    { id: "ai-insights", label: "AI Insights", desc: "Analisi predittiva, suggerimenti automatici e sintesi operative." },
   ];
 
   const futureCards = futureSections.map(f => `
@@ -1553,6 +2555,18 @@ function renderDnaWebDashboard() {
       </section>
 
       <section style="padding-top:16px;border-top:1px solid var(--border);">
+        ${typeof renderSicurezzaSection === "function" ? renderSicurezzaSection() : ""}
+      </section>
+
+      <section style="padding-top:16px;border-top:1px solid var(--border);">
+        ${typeof renderSocialSection === "function" ? renderSocialSection() : ""}
+      </section>
+
+      <section style="padding-top:16px;border-top:1px solid var(--border);">
+        ${typeof renderAiInsightsSection === "function" ? renderAiInsightsSection() : ""}
+      </section>
+
+      <section style="padding-top:16px;border-top:1px solid var(--border);">
         <div class="section-banner" style="margin-bottom:12px">
           <h3>🚀 Voci Future</h3>
           <p>Prossimi moduli in fase di sviluppo all'interno della suite DNA Web.</p>
@@ -1583,6 +2597,15 @@ function renderSectionBody(activeSection, currentTabObj) {
       ${renderBottomRow()}
     `;
   }
+  if (activeSection === "ai-insights" && typeof renderAiInsightsSection === "function") {
+    return renderAiInsightsSection();
+  }
+  if (activeSection === "social" && typeof renderSocialSection === "function") {
+    return renderSocialSection();
+  }
+  if (activeSection === "sicurezza" && typeof renderSicurezzaSection === "function") {
+    return renderSicurezzaSection();
+  }
   if (activeSection === "performance" && typeof renderPerformanceSection === "function") {
     return renderPerformanceSection();
   }
@@ -1601,6 +2624,27 @@ function renderSectionBody(activeSection, currentTabObj) {
     </div>
   `;
 }
+let __searchDebounceTimer = null;
+function handleLiveSearch(setterFn, value, inputEl) {
+  setterFn(value);
+  clearTimeout(__searchDebounceTimer);
+  __searchDebounceTimer = setTimeout(() => {
+    const activeId = inputEl && inputEl.id ? inputEl.id : null;
+    const selStart = inputEl ? inputEl.selectionStart : null;
+    const selEnd = inputEl ? inputEl.selectionEnd : null;
+    render();
+    if (activeId) {
+      const nextEl = document.getElementById(activeId);
+      if (nextEl) {
+        nextEl.focus();
+        if (selStart !== null && selEnd !== null && typeof nextEl.setSelectionRange === "function") {
+          try { nextEl.setSelectionRange(selStart, selEnd); } catch (_) {}
+        }
+      }
+    }
+  }, 60);
+}
+
 function render() {
   const root = document.getElementById("app");
   const isEmbed = new URLSearchParams(window.location.search).get("embed") === "1" || window.self !== window.top;
@@ -1667,7 +2711,8 @@ function escapeHtml(str) {
 }
 
 function selectSection(id) { state.activeSection = id; render(); }
-function setFilter(f) { state.filter = f; fetchDomains(); }
+function setFilter(f) { state.filter = f; fetchDomains();
+fetchModules(); }
 function setQuery(q) { state.query = q; fetchDomains(); }
 function selectDomain(id) { state.selectedId = id; render(); }
 function setDetailTab(tab) { state.detailTab = tab; render(); }

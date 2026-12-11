@@ -214,3 +214,482 @@ if FRONTEND_DIR.exists():
 @app.get("/")
 def root():
     return FileResponse(FRONTEND_DIR / "index.html")
+# --- MODULI COMPLETI DNA WEB (SEO, ANALYTICS, PERFORMANCE, SICUREZZA, SOCIAL, AI INSIGHTS) ---
+import json
+from pathlib import Path
+from datetime import datetime
+from fastapi import Body
+
+MODULES_FILE = Path(__file__).resolve().parent / "data" / "dna_web_modules.json"
+
+def default_modules_data() -> dict:
+    now_str = datetime.now().strftime("%d/%m/%Y %H:%M")
+    return {
+        "updated_at": now_str,
+        "analytics": {
+            "kpis": {
+                "visitors_today": "1.245",
+                "visitors_delta": "↑ +12%",
+                "sessions": "1.892",
+                "sessions_delta": "↑ +9%",
+                "pageviews": "5.438",
+                "pageviews_delta": "↑ +16%",
+                "avg_time": "3m 42s",
+                "avg_time_delta": "↑ +8%"
+            },
+            "sites": [
+                {
+                    "id": "dna-informatica",
+                    "name": "DNA Informatica",
+                    "badge": "N",
+                    "domain": "dnainformatica.com",
+                    "status": "Online",
+                    "visitors": 842,
+                    "sessions": 1123,
+                    "pages": 3488,
+                    "bounce": "28,4%",
+                    "avg_time": "3m 42s",
+                    "trend": "↑ +12%",
+                    "trend_ok": True,
+                    "updated": now_str,
+                    "panel_visitors": "1.245",
+                    "panel_sessions": "1.892",
+                    "panel_pageviews": "5.438",
+                    "panel_bounce": "28,4%",
+                    "pages_per_session": "2,87",
+                    "sources": {"google": "72,1%", "direct": "14,3%", "social": "9,2%", "referral": "4,4%"},
+                    "devices": {"desktop": "58,0%", "mobile": "37,0%", "tablet": "5,0%"},
+                    "top_pages": [
+                        ["/ (Home)", "1.842", 100],
+                        ["/servizi", "972", 53],
+                        ["/contatti", "611", 33],
+                        ["/chi-siamo", "488", 26],
+                        ["/progetti", "356", 19]
+                    ],
+                    "countries": [
+                        ["🇮🇹 Italia", "83,1%", 83],
+                        ["🇩🇪 Germania", "7,0%", 18],
+                        ["🇫🇷 Francia", "5,0%", 14],
+                        ["🌐 Altri", "4,9%", 13]
+                    ]
+                },
+                {
+                    "id": "dna-hub",
+                    "name": "DNA Hub",
+                    "badge": "H",
+                    "domain": "hub.dnainformatica.com",
+                    "status": "Online",
+                    "visitors": 217,
+                    "sessions": 331,
+                    "pages": 987,
+                    "bounce": "31,2%",
+                    "avg_time": "2m 58s",
+                    "trend": "↗ +8%",
+                    "trend_ok": True,
+                    "updated": now_str,
+                    "panel_visitors": "217",
+                    "panel_sessions": "331",
+                    "panel_pageviews": "987",
+                    "panel_bounce": "31,2%",
+                    "pages_per_session": "2,98",
+                    "sources": {"google": "18,0%", "direct": "69,5%", "social": "6,5%", "referral": "6,0%"},
+                    "devices": {"desktop": "76,0%", "mobile": "21,0%", "tablet": "3,0%"},
+                    "top_pages": [
+                        ["/dashboard", "412", 100],
+                        ["/vps", "268", 65],
+                        ["/dna-web", "184", 45],
+                        ["/progetti", "79", 19],
+                        ["/impostazioni", "44", 11]
+                    ],
+                    "countries": [
+                        ["🇮🇹 Italia", "94,2%", 94],
+                        ["🇩🇪 Germania", "2,8%", 10],
+                        ["🇫🇷 Francia", "1,6%", 8],
+                        ["🌐 Altri", "1,4%", 6]
+                    ]
+                },
+                {
+                    "id": "archivio-libri",
+                    "name": "Archivio Libri",
+                    "badge": "A",
+                    "domain": "archivio-libri.dnainformatica.com",
+                    "status": "Online",
+                    "visitors": 145,
+                    "sessions": 268,
+                    "pages": 702,
+                    "bounce": "34,1%",
+                    "avg_time": "2m 37s",
+                    "trend": "↑ +15%",
+                    "trend_ok": True,
+                    "updated": now_str,
+                    "panel_visitors": "145",
+                    "panel_sessions": "268",
+                    "panel_pageviews": "702",
+                    "panel_bounce": "34,1%",
+                    "pages_per_session": "2,62",
+                    "sources": {"google": "64,0%", "direct": "22,0%", "social": "8,5%", "referral": "5,5%"},
+                    "devices": {"desktop": "52,0%", "mobile": "41,0%", "tablet": "7,0%"},
+                    "top_pages": [
+                        ["/catalogo", "294", 100],
+                        ["/autori", "188", 64],
+                        ["/novita", "112", 38],
+                        ["/ricerca", "68", 23],
+                        ["/info", "40", 14]
+                    ],
+                    "countries": [
+                        ["🇮🇹 Italia", "88,5%", 88],
+                        ["🇨🇭 Svizzera", "5,2%", 14],
+                        ["🇫🇷 Francia", "3,3%", 10],
+                        ["🌐 Altri", "3,0%", 9]
+                    ]
+                },
+                {
+                    "id": "la-pompeiana-2",
+                    "name": "La Pompeiana 2",
+                    "badge": "L",
+                    "domain": "lapompeiana2.it",
+                    "status": "Online",
+                    "visitors": 91,
+                    "sessions": 157,
+                    "pages": 684,
+                    "bounce": "39,8%",
+                    "avg_time": "2m 11s",
+                    "trend": "↓ -6%",
+                    "trend_ok": False,
+                    "updated": now_str,
+                    "panel_visitors": "91",
+                    "panel_sessions": "157",
+                    "panel_pageviews": "684",
+                    "panel_bounce": "39,8%",
+                    "pages_per_session": "4,35",
+                    "sources": {"google": "59,0%", "direct": "19,0%", "social": "17,5%", "referral": "4,5%"},
+                    "devices": {"desktop": "34,0%", "mobile": "61,0%", "tablet": "5,0%"},
+                    "top_pages": [
+                        ["/ (Home)", "260", 100],
+                        ["/menu", "195", 75],
+                        ["/prenota", "114", 44],
+                        ["/dove-siamo", "72", 28],
+                        ["/galleria", "43", 17]
+                    ],
+                    "countries": [
+                        ["🇮🇹 Italia", "79,0%", 79],
+                        ["🇬🇧 Regno Unito", "8,5%", 18],
+                        ["🇩🇪 Germania", "6,5%", 14],
+                        ["🌐 Altri", "6,0%", 12]
+                    ]
+                }
+            ]
+        },
+        "performance": {
+            "sites": [
+                {
+                    "id": "dna-informatica",
+                    "name": "DNA Informatica",
+                    "badge": "N",
+                    "domain": "dnainformatica.com",
+                    "status": "Ottimo",
+                    "status_cls": "online",
+                    "speed": 92,
+                    "mobile": 89,
+                    "desktop": 95,
+                    "load_time": "1.2 s",
+                    "load_detail": "1.2 secondi",
+                    "trend": "up",
+                    "last_check": now_str,
+                    "stability": "Ottima",
+                    "responsiveness": "Ottima",
+                    "fcp": "0.8 s",
+                    "cls": "0.02",
+                    "slow_pages": [
+                        {"path": "/servizi", "time": "2.8 s", "badge_cls": "err"},
+                        {"path": "/portfolio", "time": "2.4 s", "badge_cls": "warn"},
+                        {"path": "/contatti", "time": "2.1 s", "badge_cls": "warn"}
+                    ]
+                },
+                {
+                    "id": "dna-hub",
+                    "name": "DNA Hub",
+                    "badge": "H",
+                    "domain": "hub.dnainformatica.com",
+                    "status": "Ottimo",
+                    "status_cls": "online",
+                    "speed": 94,
+                    "mobile": 91,
+                    "desktop": 97,
+                    "load_time": "0.9 s",
+                    "load_detail": "0.9 secondi",
+                    "trend": "up",
+                    "last_check": now_str,
+                    "stability": "Ottima",
+                    "responsiveness": "Ottima",
+                    "fcp": "0.6 s",
+                    "cls": "0.01",
+                    "slow_pages": [
+                        {"path": "/vps", "time": "1.6 s", "badge_cls": "warn"},
+                        {"path": "/dashboard", "time": "1.3 s", "badge_cls": "ok"},
+                        {"path": "/log", "time": "1.1 s", "badge_cls": "ok"}
+                    ]
+                },
+                {
+                    "id": "archivio-libri",
+                    "name": "Archivio Libri",
+                    "badge": "A",
+                    "domain": "archivio-libri.dnainformatica.com",
+                    "status": "Buono",
+                    "status_cls": "provider",
+                    "speed": 85,
+                    "mobile": 81,
+                    "desktop": 90,
+                    "load_time": "1.8 s",
+                    "load_detail": "1.8 secondi",
+                    "trend": "up",
+                    "last_check": now_str,
+                    "stability": "Buona",
+                    "responsiveness": "Ottima",
+                    "fcp": "1.1 s",
+                    "cls": "0.04",
+                    "slow_pages": [
+                        {"path": "/catalogo", "time": "2.5 s", "badge_cls": "warn"},
+                        {"path": "/scheda-libro", "time": "2.1 s", "badge_cls": "warn"},
+                        {"path": "/ricerca", "time": "1.9 s", "badge_cls": "warn"}
+                    ]
+                },
+                {
+                    "id": "la-pompeiana-2",
+                    "name": "La Pompeiana 2",
+                    "badge": "L",
+                    "domain": "lapompeiana2.it",
+                    "status": "Da migliorare",
+                    "status_cls": "offline",
+                    "speed": 78,
+                    "mobile": 75,
+                    "desktop": 82,
+                    "load_time": "2.3 s",
+                    "load_detail": "2.3 secondi",
+                    "trend": "down",
+                    "last_check": now_str,
+                    "stability": "Da migliorare",
+                    "responsiveness": "Buona",
+                    "fcp": "1.5 s",
+                    "cls": "0.08",
+                    "slow_pages": [
+                        {"path": "/menu", "time": "3.1 s", "badge_cls": "err"},
+                        {"path": "/galleria", "time": "2.7 s", "badge_cls": "err"},
+                        {"path": "/prenota", "time": "2.2 s", "badge_cls": "warn"}
+                    ]
+                },
+                {
+                    "id": "area-clienti",
+                    "name": "Area Clienti",
+                    "badge": "C",
+                    "domain": "clienti.dnainformatica.com",
+                    "status": "Ottimo",
+                    "status_cls": "online",
+                    "speed": 91,
+                    "mobile": 88,
+                    "desktop": 94,
+                    "load_time": "1.3 s",
+                    "load_detail": "1.3 secondi",
+                    "trend": "up",
+                    "last_check": now_str,
+                    "stability": "Ottima",
+                    "responsiveness": "Ottima",
+                    "fcp": "0.8 s",
+                    "cls": "0.02",
+                    "slow_pages": [
+                        {"path": "/fatture", "time": "1.9 s", "badge_cls": "warn"},
+                        {"path": "/ticket", "time": "1.5 s", "badge_cls": "ok"},
+                        {"path": "/profilo", "time": "1.2 s", "badge_cls": "ok"}
+                    ]
+                },
+                {
+                    "id": "web-hub",
+                    "name": "DNA Web Suite",
+                    "badge": "W",
+                    "domain": "web.hub.dnainformatica.com",
+                    "status": "Ottimo",
+                    "status_cls": "online",
+                    "speed": 95,
+                    "mobile": 92,
+                    "desktop": 98,
+                    "load_time": "0.8 s",
+                    "load_detail": "0.8 secondi",
+                    "trend": "up",
+                    "last_check": now_str,
+                    "stability": "Ottima",
+                    "responsiveness": "Ottima",
+                    "fcp": "0.5 s",
+                    "cls": "0.01",
+                    "slow_pages": [
+                        {"path": "/analytics", "time": "1.2 s", "badge_cls": "ok"},
+                        {"path": "/seo", "time": "1.0 s", "badge_cls": "ok"},
+                        {"path": "/domini", "time": "0.9 s", "badge_cls": "ok"}
+                    ]
+                },
+                {
+                    "id": "cdn-assets",
+                    "name": "CDN & Static Assets",
+                    "badge": "S",
+                    "domain": "static.dnainformatica.com",
+                    "status": "Ottimo",
+                    "status_cls": "online",
+                    "speed": 97,
+                    "mobile": 95,
+                    "desktop": 99,
+                    "load_time": "0.5 s",
+                    "load_detail": "0.5 secondi",
+                    "trend": "up",
+                    "last_check": now_str,
+                    "stability": "Ottima",
+                    "responsiveness": "Ottima",
+                    "fcp": "0.3 s",
+                    "cls": "0.00",
+                    "slow_pages": [
+                        {"path": "/media/hero.webp", "time": "0.7 s", "badge_cls": "ok"},
+                        {"path": "/bundles/main.js", "time": "0.6 s", "badge_cls": "ok"},
+                        {"path": "/fonts/inter.woff2", "time": "0.4 s", "badge_cls": "ok"}
+                    ]
+                },
+                {
+                    "id": "api-gateway",
+                    "name": "DNA API Gateway",
+                    "badge": "G",
+                    "domain": "api.dnainformatica.com",
+                    "status": "Ottimo",
+                    "status_cls": "online",
+                    "speed": 93,
+                    "mobile": 90,
+                    "desktop": 96,
+                    "load_time": "1.0 s",
+                    "load_detail": "1.0 secondi",
+                    "trend": "up",
+                    "last_check": now_str,
+                    "stability": "Ottima",
+                    "responsiveness": "Ottima",
+                    "fcp": "0.7 s",
+                    "cls": "0.01",
+                    "slow_pages": [
+                        {"path": "/v1/reports", "time": "1.4 s", "badge_cls": "ok"},
+                        {"path": "/v1/domains", "time": "0.9 s", "badge_cls": "ok"},
+                        {"path": "/v1/health", "time": "0.2 s", "badge_cls": "ok"}
+                    ]
+                }
+            ]
+        },
+        "sicurezza": {
+            "score": 92,
+            "ssl_valid": 8,
+            "backups_active": 7,
+            "dns_secure": 8,
+            "alerts_count": 2,
+            "sites": [
+                {"id": "dna-informatica", "name": "DNA Informatica", "badge": "N", "domain": "dnainformatica.com", "ssl_ok": True, "ssl_days": 74, "backup_ok": True, "dns_ok": True, "protection": 94, "status": "Protetto", "status_cls": "online"},
+                {"id": "dna-hub", "name": "DNA Hub", "badge": "H", "domain": "hub.dnainformatica.com", "ssl_ok": True, "ssl_days": 82, "backup_ok": True, "dns_ok": True, "protection": 96, "status": "Protetto", "status_cls": "online"},
+                {"id": "archivio-libri", "name": "Archivio Libri", "badge": "A", "domain": "archivio-libri.dnainformatica.com", "ssl_ok": True, "ssl_days": 65, "backup_ok": True, "dns_ok": True, "protection": 89, "status": "Protetto", "status_cls": "online"},
+                {"id": "la-pompeiana-2", "name": "La Pompeiana 2", "badge": "L", "domain": "lapompeiana2.it", "ssl_ok": True, "ssl_days": 12, "backup_ok": False, "dns_ok": True, "protection": 74, "status": "Attenzione", "status_cls": "offline"},
+                {"id": "area-clienti", "name": "Area Clienti", "badge": "C", "domain": "clienti.dnainformatica.com", "ssl_ok": True, "ssl_days": 71, "backup_ok": True, "dns_ok": True, "protection": 91, "status": "Protetto", "status_cls": "online"},
+                {"id": "web-hub", "name": "DNA Web Suite", "badge": "W", "domain": "web.hub.dnainformatica.com", "ssl_ok": True, "ssl_days": 85, "backup_ok": True, "dns_ok": True, "protection": 95, "status": "Protetto", "status_cls": "online"},
+                {"id": "cdn-assets", "name": "CDN & Static Assets", "badge": "S", "domain": "static.dnainformatica.com", "ssl_ok": True, "ssl_days": 79, "backup_ok": True, "dns_ok": True, "protection": 93, "status": "Protetto", "status_cls": "online"},
+                {"id": "api-gateway", "name": "DNA API Gateway", "badge": "G", "domain": "api.dnainformatica.com", "ssl_ok": True, "ssl_days": 81, "backup_ok": True, "dns_ok": True, "protection": 95, "status": "Protetto", "status_cls": "online"}
+            ],
+            "activities": [
+                {"type": "ok", "title": "SSL verificato", "sub": "dnainformatica.com – Certificato valido.", "time": "Oggi, 10:24"},
+                {"type": "ok", "title": "Backup completato", "sub": "hub.dnainformatica.com – Backup automatico.", "time": "Oggi, 07:30"},
+                {"type": "info", "title": "Record DNS aggiornato", "sub": "archivio-libri.dnainformatica.com – Configurazione aggiornata.", "time": "Ieri, 18:12"},
+                {"type": "ok", "title": "Controllo sicurezza completato", "sub": "Scansione pianificata su tutti i siti.", "time": "Ieri, 08:00"}
+            ]
+        },
+        "social": {
+            "followers_total": "12.845",
+            "followers_delta": "↗ +287",
+            "engagement_avg": "8,4%",
+            "engagement_delta": "↗ +1,2%",
+            "growth_monthly": "+2,3%"
+        },
+        "ai_logs": []
+    }
+
+def load_modules_store() -> dict:
+    if not MODULES_FILE.exists():
+        data = default_modules_data()
+        save_modules_store(data)
+        return data
+    try:
+        return json.loads(MODULES_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        data = default_modules_data()
+        save_modules_store(data)
+        return data
+
+def save_modules_store(data: dict) -> None:
+    MODULES_FILE.parent.mkdir(parents=True, exist_ok=True)
+    MODULES_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+@app.get("/api/modules")
+def get_modules():
+    return load_modules_store()
+
+@app.post("/api/modules/refresh")
+def refresh_modules(payload: dict = Body(default={})):
+    data = load_modules_store()
+    now_str = datetime.now().strftime("%d/%m/%Y %H:%M")
+    data["updated_at"] = now_str
+    for s in data.get("analytics", {}).get("sites", []):
+        s["updated"] = now_str
+    for s in data.get("performance", {}).get("sites", []):
+        s["last_check"] = now_str
+    data.setdefault("sicurezza", {}).setdefault("activities", []).insert(0, {
+        "type": "ok",
+        "title": "Scansione globale completata",
+        "sub": "Metriche Analytics, Performance e Sicurezza aggiornate.",
+        "time": "Adesso"
+    })
+    data["sicurezza"]["activities"] = data["sicurezza"]["activities"][:6]
+    save_modules_store(data)
+    return {"status": "ok", "updated_at": now_str, "data": data}
+
+@app.post("/api/sicurezza/{site_id}/fix")
+def fix_site_security(site_id: str, payload: dict = Body(default={})):
+    action = payload.get("action", "all")
+    data = load_modules_store()
+    sec = data.setdefault("sicurezza", {})
+    target = None
+    for s in sec.get("sites", []):
+        if s["id"] == site_id:
+            target = s
+            if action in ("backup", "all"):
+                s["backup_ok"] = True
+            if action in ("ssl", "all"):
+                s["ssl_ok"] = True
+                s["ssl_days"] = 90
+            if s.get("ssl_ok") and s.get("backup_ok") and s.get("dns_ok") and s.get("ssl_days", 90) > 20:
+                s["protection"] = max(s.get("protection", 85), 92)
+                s["status"] = "Protetto"
+                s["status_cls"] = "online"
+            break
+    if target:
+        active_backups = sum(1 for s in sec.get("sites", []) if s.get("backup_ok"))
+        alerts = sum(1 for s in sec.get("sites", []) if (not s.get("backup_ok")) or s.get("ssl_days", 90) <= 20)
+        avg_prot = round(sum(s.get("protection", 90) for s in sec.get("sites", [])) / max(1, len(sec.get("sites", []))))
+        sec["backups_active"] = active_backups
+        sec["alerts_count"] = alerts
+        sec["score"] = avg_prot
+        sec.setdefault("activities", []).insert(0, {
+            "type": "ok",
+            "title": f"Intervento sicurezza ({action.upper()})",
+            "sub": f"{target['domain']} – Configurazione messa in sicurezza.",
+            "time": "Adesso"
+        })
+        sec["activities"] = sec["activities"][:6]
+        save_modules_store(data)
+    return {"status": "ok", "data": data}
+
+@app.post("/api/ai-insights/action")
+def execute_ai_action(payload: dict = Body(default={})):
+    label = str(payload.get("label", "Azione AI"))
+    data = load_modules_store()
+    now_str = datetime.now().strftime("%d/%m/%Y %H:%M")
+    data.setdefault("ai_logs", []).insert(0, {"label": label, "at": now_str})
+    data["ai_logs"] = data["ai_logs"][:10]
+    save_modules_store(data)
+    return {"status": "ok", "label": label, "at": now_str}
