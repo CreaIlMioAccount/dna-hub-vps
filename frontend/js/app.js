@@ -873,8 +873,18 @@ function setAnalyticsDetailTab(tab) {
 }
 
 function renderAnalyticsSection() {
+  const sitesList = (typeof state !== "undefined" && state.modulesData && state.modulesData.analytics && Array.isArray(state.modulesData.analytics.sites) && state.modulesData.analytics.sites.length)
+    ? state.modulesData.analytics.sites
+    : (typeof ANALYTICS_SITES !== "undefined" ? ANALYTICS_SITES : []);
+  const sel = sitesList.find(s => s.id === state.analyticsSiteId) || sitesList[0] || {
+    id: "dna-informatica", name: "DNA Informatica", domain: "dnainformatica.com",
+    panel_visitors: "1.245", panel_sessions: "1.892", panel_pageviews: "5.438", panel_bounce: "28,4%", pages_per_session: "2,87"
+  };
+  const srcMix = sel.sources || { google: "72,1%", direct: "14,3%", social: "9,2%", referral: "4,4%" };
+  const devMix = sel.devices || { desktop: "58,0%", mobile: "37,0%", tablet: "5,0%" };
+  const topPagesList = sel.top_pages || [["/ (Home)", "1.842", 100], ["/servizi", "972", 53], ["/contatti", "611", 33], ["/chi-siamo", "488", 26], ["/progetti", "356", 19]];
+  const countriesList = sel.countries || [["🇮🇹 Italia", "83,1%", 83], ["🇩🇪 Germania", "7,0%", 18], ["🇫🇷 Francia", "5,0%", 14], ["🌐 Altri", "4,9%", 13]];
   const rng = ANALYTICS_RANGES[state.analyticsRange] || ANALYTICS_RANGES["30d"];
-  const sel = ANALYTICS_SITES.find(s => s.id === state.analyticsSiteId) || ANALYTICS_SITES[0];
 
   const w = 680;
   const h = 175;
