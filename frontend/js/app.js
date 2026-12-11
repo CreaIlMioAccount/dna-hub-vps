@@ -2756,7 +2756,8 @@ function escapeHtml(str) {
   }[m]));
 }
 
-function selectSection(id) { state.activeSection = id; render(); }
+function selectSection(id) {
+  if (typeof syncFromHub === 'function') syncFromHub(); state.activeSection = id; render(); }
 function setFilter(f) { state.filter = f; fetchDomains();
 fetchModules(); }
 function setQuery(q) { state.query = q; fetchDomains(); }
@@ -2794,6 +2795,30 @@ async function runDomainCheck(id) {
 
 fetchDomains();
 
+function applyHubTheme(themeObj) {
+  if (!themeObj || typeof themeObj !== "object") return;
+  const mode = themeObj.theme === "light" ? "light" : "dark";
+  document.documentElement.dataset.theme = mode;
+  document.documentElement.dataset.hubTheme = mode;
+
+  const accents = {
+    emerald: { main: "#10b981", soft: "rgba(16, 185, 129, 0.16)" },
+    blue: { main: "#2563eb", soft: "rgba(37, 99, 235, 0.16)" },
+    purple: { main: "#7c3aed", soft: "rgba(124, 58, 237, 0.16)" },
+    amber: { main: "#f59e0b", soft: "rgba(245, 158, 11, 0.16)" },
+    rose: { main: "#e11d48", soft: "rgba(225, 29, 72, 0.16)" },
+  };
+  const chosen = accents[themeObj.accent] || accents.emerald;
+  document.documentElement.style.setProperty("--blue", chosen.main);
+  document.documentElement.style.setProperty("--blue-soft", chosen.soft);
+  document.documentElement.style.setProperty("--hub-accent", chosen.main);
+
+  if (document.body) {
+    document.body.classList.toggle("compact-ui", Boolean(themeObj.compact_ui));
+    document.body.classList.toggle("no-animations", themeObj.animations === false);
+  }
+}
+
 async function syncFromHub() {
   try {
     const res = await fetch("/api/hub/sync", { cache: "no-store" });
@@ -2801,10 +2826,7 @@ async function syncFromHub() {
     const hubData = await res.json();
     state.hubSync = hubData;
     if (hubData && hubData.theme) {
-      document.documentElement.dataset.hubTheme = hubData.theme.theme || "dark";
-      if (hubData.theme.accent) {
-        document.documentElement.style.setProperty("--hub-accent", hubData.theme.accent);
-      }
+      applyHubTheme(hubData.theme);
     }
     if (typeof render === "function") {
       render();

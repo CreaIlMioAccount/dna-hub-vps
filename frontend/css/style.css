@@ -294,3 +294,36 @@ header.section-header, div.section-header, .nav-pills, .tab-bar,
   border-bottom: 1px solid #1e293b;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
 }
+
+html[data-theme="light"] {
+  --bg-app: #f4f7fb;
+  --bg-sidebar: #ffffff;
+  --bg-card: #ffffff;
+  --bg-card-2: #f8fafc;
+  --border: #dbe3ee;
+  --text: #0f172a;
+  --muted: #526077;
+}
+
+html[data-theme="light"] .topbar {
+  background: #ffffff;
+}
+
+body.compact-ui .kpi-card,
+body.compact-ui .panel,
+body.compact-ui .card {
+  padding: 10px 12px;
+}
+
+body.compact-ui td,
+body.compact-ui th {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+body.no-animations *,
+body.no-animations *::before,
+body.no-animations *::after {
+  transition: none !important;
+  animation: none !important;
+}
