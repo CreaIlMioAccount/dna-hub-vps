@@ -2793,3 +2793,25 @@ async function runDomainCheck(id) {
 }
 
 fetchDomains();
+
+async function syncFromHub() {
+  try {
+    const res = await fetch("/api/hub/sync", { cache: "no-store" });
+    if (!res.ok) return;
+    const hubData = await res.json();
+    state.hubSync = hubData;
+    if (hubData && hubData.theme) {
+      document.documentElement.dataset.hubTheme = hubData.theme.theme || "dark";
+      if (hubData.theme.accent) {
+        document.documentElement.style.setProperty("--hub-accent", hubData.theme.accent);
+      }
+    }
+    if (typeof render === "function") {
+      render();
+    }
+  } catch (err) {
+    // Fallback silenzioso se DNA Hub non risponde
+  }
+}
+
+syncFromHub();
