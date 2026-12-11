@@ -7,10 +7,11 @@ const state = {
   kpis: { total: 0, online: 0, offline: 0, ssl_valid: 0, expiring: 0, expired: 0 },
   activities: [],
   showAddForm: false,
-  activeSection: (new URLSearchParams(window.location.search).get("section") || "domini"),
+  activeSection: (new URLSearchParams(window.location.search).get("section") || "dashboard"),
 };
 
 const TABS = [
+  { id: "dashboard", label: "Dashboard" },
   { id: "domini", label: "Domini" },
   { id: "seo", label: "SEO" },
   { id: "analytics", label: "Analytics" },
@@ -293,9 +294,495 @@ function renderBottomRow() {
   `;
 }
 
+
+const SEO_SITES = [
+  {
+    id: "dna-informatica",
+    name: "DNA Informatica",
+    badge: "N",
+    domain: "dnainformatica.com",
+    status: "Online",
+    score: 91,
+    indexed_str: "142 / 142",
+    keywords_count: 34,
+    errors_count: 1,
+    trend: "up",
+    last_check: "11/12/2026 10:24",
+    pages_total: 142,
+    pages_indexed: 142,
+    sitemap: "/sitemap.xml",
+    robots: "/robots.txt",
+    top_keywords: [
+      { kw: "realizzazione siti web", pos: "Pos. 4", delta: "+2", cls: "ok" },
+      { kw: "software gestionale", pos: "Pos. 7", delta: "+3", cls: "ok" },
+      { kw: "sviluppo applicazioni web", pos: "Pos. 11", delta: "+1", cls: "ok" },
+      { kw: "digitalizzazione aziende", pos: "Pos. 13", delta: "+4", cls: "ok" },
+      { kw: "assistenza informatica", pos: "Pos. 15", delta: "=", cls: "" },
+    ]
+  },
+  {
+    id: "dna-hub",
+    name: "DNA Hub",
+    badge: "H",
+    domain: "hub.dnainformatica.com",
+    status: "Online",
+    score: 89,
+    indexed_str: "58 / 58",
+    keywords_count: 21,
+    errors_count: 1,
+    trend: "up",
+    last_check: "11/12/2026 10:20",
+    pages_total: 58,
+    pages_indexed: 58,
+    sitemap: "/sitemap.xml",
+    robots: "/robots.txt",
+    top_keywords: [
+      { kw: "control room vps", pos: "Pos. 3", delta: "+1", cls: "ok" },
+      { kw: "monitoraggio servizi web", pos: "Pos. 6", delta: "+2", cls: "ok" },
+      { kw: "gestione ssl nginx", pos: "Pos. 9", delta: "=", cls: "" },
+      { kw: "dashboard infrastruttura", pos: "Pos. 12", delta: "+3", cls: "ok" },
+      { kw: "deploy automatico vps", pos: "Pos. 14", delta: "+1", cls: "ok" },
+    ]
+  },
+  {
+    id: "archivio-libri",
+    name: "Archivio Libri",
+    badge: "A",
+    domain: "archivio-libri.dnainformatica.com",
+    status: "Online",
+    score: 88,
+    indexed_str: "96 / 97",
+    keywords_count: 52,
+    errors_count: 2,
+    trend: "up",
+    last_check: "11/12/2026 10:15",
+    pages_total: 97,
+    pages_indexed: 96,
+    sitemap: "/sitemap.xml",
+    robots: "/robots.txt",
+    top_keywords: [
+      { kw: "catalogo libri digitale", pos: "Pos. 5", delta: "+2", cls: "ok" },
+      { kw: "archivio volumi online", pos: "Pos. 8", delta: "+1", cls: "ok" },
+      { kw: "schede bibliografiche", pos: "Pos. 10", delta: "=", cls: "" },
+      { kw: "ricerca testi storici", pos: "Pos. 13", delta: "+2", cls: "ok" },
+      { kw: "gestione biblioteca web", pos: "Pos. 16", delta: "-1", cls: "warn" },
+    ]
+  },
+  {
+    id: "la-pompeiana-2",
+    name: "La Pompeiana 2",
+    badge: "L",
+    domain: "lapompeiana2.it",
+    status: "Online",
+    score: 72,
+    indexed_str: "47 / 49",
+    keywords_count: 18,
+    errors_count: 4,
+    trend: "down",
+    last_check: "11/12/2026 09:58",
+    pages_total: 49,
+    pages_indexed: 47,
+    sitemap: "/sitemap.xml",
+    robots: "/robots.txt",
+    top_keywords: [
+      { kw: "ristorante pompei", pos: "Pos. 6", delta: "-1", cls: "warn" },
+      { kw: "cucina tipica campana", pos: "Pos. 9", delta: "+1", cls: "ok" },
+      { kw: "menu pizzeria pompei", pos: "Pos. 12", delta: "-2", cls: "warn" },
+      { kw: "prenotazione tavolo pompei", pos: "Pos. 14", delta: "=", cls: "" },
+      { kw: "specialita locali", pos: "Pos. 18", delta: "+1", cls: "ok" },
+    ]
+  },
+  {
+    id: "area-clienti",
+    name: "Area Clienti",
+    badge: "C",
+    domain: "clienti.dnainformatica.com",
+    status: "Online",
+    score: 86,
+    indexed_str: "36 / 36",
+    keywords_count: 12,
+    errors_count: 1,
+    trend: "up",
+    last_check: "11/12/2026 09:45",
+    pages_total: 36,
+    pages_indexed: 36,
+    sitemap: "/sitemap.xml",
+    robots: "/robots.txt",
+    top_keywords: [
+      { kw: "portale clienti supporto", pos: "Pos. 4", delta: "+3", cls: "ok" },
+      { kw: "ticket assistenza tecnica", pos: "Pos. 7", delta: "+1", cls: "ok" },
+      { kw: "documenti e fatture online", pos: "Pos. 10", delta: "=", cls: "" },
+      { kw: "accesso riservato clienti", pos: "Pos. 12", delta: "+2", cls: "ok" },
+      { kw: "stato pratiche web", pos: "Pos. 15", delta: "+1", cls: "ok" },
+    ]
+  }
+];
+
+state.seoTab = state.seoTab || "siti";
+state.seoQuery = state.seoQuery || "";
+state.seoSelectedId = state.seoSelectedId || SEO_SITES[0].id;
+state.seoDetailTab = state.seoDetailTab || "panoramica";
+
+function getSelectedSeoSite() {
+  return SEO_SITES.find(s => s.id === state.seoSelectedId) || SEO_SITES[0];
+}
+
+function selectSeoSite(id) {
+  state.seoSelectedId = id;
+  render();
+}
+
+function setSeoTab(tab) {
+  state.seoTab = tab;
+  render();
+}
+
+function setSeoQuery(q) {
+  state.seoQuery = q;
+  render();
+}
+
+function setSeoDetailTab(tab) {
+  state.seoDetailTab = tab;
+  render();
+}
+
+function renderSeoSection() {
+  const q = (state.seoQuery || "").trim().toLowerCase();
+  const filtered = SEO_SITES.filter(s =>
+    !q ||
+    s.name.toLowerCase().includes(q) ||
+    s.domain.toLowerCase().includes(q)
+  );
+  const sel = getSelectedSeoSite();
+
+  const scoreColor = (sc) => sc >= 85 ? "#34d399" : (sc >= 75 ? "#fbbf24" : "#f87171");
+  const scoreBg = (sc) => sc >= 85 ? "rgba(16,185,129,0.16)" : (sc >= 75 ? "rgba(251,191,36,0.16)" : "rgba(248,113,113,0.16)");
+
+  const rowsHtml = filtered.map(s => {
+    const isSel = s.id === sel.id;
+    const trendHtml = s.trend === "up"
+      ? `<span style="color:#34d399;font-weight:700">↗</span>`
+      : `<span style="color:#f87171;font-weight:700">↘</span>`;
+    return `
+      <tr class="dom-row ${isSel ? "selected" : ""}" onclick="selectSeoSite('${s.id}')">
+        <td>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="badge provider" style="min-width:26px;text-align:center;font-weight:700">${escapeHtml(s.badge)}</span>
+            <span style="font-weight:600">${escapeHtml(s.name)}</span>
+          </div>
+        </td>
+        <td><span style="color:#94a3b8">${escapeHtml(s.domain)}</span></td>
+        <td>
+          <span style="display:inline-block;padding:2px 9px;border-radius:999px;font-weight:700;font-size:12px;color:${scoreColor(s.score)};background:${scoreBg(s.score)}">
+            ${s.score}
+          </span>
+        </td>
+        <td style="color:#34d399;font-weight:600">✓ ${escapeHtml(s.indexed_str)}</td>
+        <td style="font-weight:600">${s.keywords_count}</td>
+        <td>
+          <span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(245,158,11,0.18);color:#fbbf24">
+            ${s.errors_count}
+          </span>
+        </td>
+        <td>${trendHtml}</td>
+        <td style="color:var(--muted);font-weight:700">•••</td>
+      </tr>
+    `;
+  }).join("");
+
+  let detailBody = "";
+  if (state.seoDetailTab === "panoramica") {
+    detailBody = `
+      <div style="display:flex;align-items:center;gap:14px;margin:14px 0;">
+        <div class="donut" style="width:76px;height:76px;background:conic-gradient(#10b981 ${sel.score * 3.6}deg, #1e293b 0deg)">
+          <div class="donut-inner" style="width:56px;height:56px;font-size:16px">${sel.score}<span style="display:block;font-size:10px;color:var(--muted);font-weight:500">/ 100</span></div>
+        </div>
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-weight:700;font-size:15px">SEO Score</span>
+            <span class="badge online">${sel.score >= 85 ? "Ottimo" : "Da migliorare"}</span>
+          </div>
+          <div class="detail-sub" style="margin-top:4px">Ultimo controllo: ${escapeHtml(sel.last_check)} ↻</div>
+        </div>
+      </div>
+      <div class="kv-list">
+        <div class="kv-row"><span class="kv-k">Pagine totali</span><span class="kv-v">${sel.pages_total}</span></div>
+        <div class="kv-row"><span class="kv-k">Pagine indicizzate</span><span class="kv-v">${sel.pages_indexed}</span></div>
+        <div class="kv-row"><span class="kv-k">Keyword tracciate</span><span class="kv-v">${sel.keywords_count}</span></div>
+        <div class="kv-row"><span class="kv-k">Problemi rilevati</span><span class="kv-v">${sel.errors_count}</span></div>
+        <div class="kv-row"><span class="kv-k">Stato indicizzazione</span><span class="kv-v ok">Completa</span></div>
+        <div class="kv-row"><span class="kv-k">Sitemap</span><span class="kv-v link">${escapeHtml(sel.sitemap)} ↗</span></div>
+        <div class="kv-row"><span class="kv-k">Robots.txt</span><span class="kv-v link">${escapeHtml(sel.robots)} ↗</span></div>
+      </div>
+    `;
+  } else if (state.seoDetailTab === "dettagli") {
+    detailBody = `
+      <div class="kv-list" style="margin-top:12px">
+        <div class="kv-row"><span class="kv-k">Meta Description</span><span class="kv-v ok">Presente</span></div>
+        <div class="kv-row"><span class="kv-k">Struttura Heading (H1-H3)</span><span class="kv-v ok">Valida</span></div>
+        <div class="kv-row"><span class="kv-k">Canonical Tag</span><span class="kv-v ok">Configurato</span></div>
+        <div class="kv-row"><span class="kv-k">OpenGraph / Schema</span><span class="kv-v">Attivo</span></div>
+      </div>
+    `;
+  } else if (state.seoDetailTab === "keyword") {
+    detailBody = `
+      <div class="kv-list" style="margin-top:12px">
+        ${sel.top_keywords.map(k => `
+          <div class="kv-row"><span class="kv-k">${escapeHtml(k.kw)}</span><span class="kv-v">${escapeHtml(k.pos)} (${escapeHtml(k.delta)})</span></div>
+        `).join("")}
+      </div>
+    `;
+  } else {
+    detailBody = `
+      <div class="kv-list" style="margin-top:12px">
+        <div class="kv-row"><span class="kv-k">Copertura indice</span><span class="kv-v ok">${escapeHtml(sel.indexed_str)}</span></div>
+        <div class="kv-row"><span class="kv-k">Sitemap XML</span><span class="kv-v link">${escapeHtml(sel.sitemap)}</span></div>
+        <div class="kv-row"><span class="kv-k">Robots.txt</span><span class="kv-v link">${escapeHtml(sel.robots)}</span></div>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="section-banner">
+      <h2>📊 SEO</h2>
+      <p>Analisi SEO, indicizzazione, keyword e criticità per tutti i siti web gestiti.</p>
+    </div>
+
+    <div class="kpi-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+      <div class="kpi-card">
+        <div class="kpi-label">SEO Score Medio</div>
+        <div class="kpi-value">87 <span style="font-size:14px;color:var(--muted);font-weight:500">/ 100</span></div>
+        <div class="kpi-sub" style="color:#34d399">↗ +4%</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Domini Indicizzati</div>
+        <div class="kpi-value">8 <span style="font-size:14px;color:var(--muted);font-weight:500">/ 8</span></div>
+        <div class="kpi-sub" style="color:#34d399">100%</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Keyword Tracciate</div>
+        <div class="kpi-value">124</div>
+        <div class="kpi-sub" style="color:#34d399">↗ +12%</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Problemi SEO</div>
+        <div class="kpi-value">5</div>
+        <div class="kpi-sub" style="color:#f87171">↘ -29%</div>
+      </div>
+    </div>
+
+    <div class="content-grid">
+      <div class="panel">
+        <div class="toolbar">
+          <div class="filter-pills">
+            <button class="pill ${state.seoTab === "siti" ? "active" : ""}" onclick="setSeoTab('siti')">Siti Web (8)</button>
+            <button class="pill ${state.seoTab === "keyword" ? "active" : ""}" onclick="setSeoTab('keyword')">Keyword</button>
+            <button class="pill ${state.seoTab === "problemi" ? "active" : ""}" onclick="setSeoTab('problemi')">Problemi</button>
+            <button class="pill ${state.seoTab === "indicizzazione" ? "active" : ""}" onclick="setSeoTab('indicizzazione')">Indicizzazione</button>
+          </div>
+          <div class="toolbar-right">
+            <input class="search-input" placeholder="Cerca sito o dominio..." value="${escapeHtml(state.seoQuery)}" oninput="setSeoQuery(this.value)" />
+          </div>
+        </div>
+
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>Sito / Progetto</th>
+                <th>Dominio</th>
+                <th>SEO Score</th>
+                <th>Indicizzazione</th>
+                <th>Keyword</th>
+                <th>Errori</th>
+                <th>Trend</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml || `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:18px">Nessun sito trovato</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="detail-header">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="badge provider" style="font-weight:700">${escapeHtml(sel.badge)}</span>
+            <div>
+              <div class="detail-title">${escapeHtml(sel.name)}</div>
+              <div class="detail-sub">${escapeHtml(sel.domain)} ↗</div>
+            </div>
+          </div>
+          <span class="badge online">${escapeHtml(sel.status)}</span>
+        </div>
+
+        <div class="subtabs">
+          <div class="subtab ${state.seoDetailTab === "panoramica" ? "active" : ""}" onclick="setSeoDetailTab('panoramica')">Panoramica</div>
+          <div class="subtab ${state.seoDetailTab === "dettagli" ? "active" : ""}" onclick="setSeoDetailTab('dettagli')">Dettagli SEO</div>
+          <div class="subtab ${state.seoDetailTab === "keyword" ? "active" : ""}" onclick="setSeoDetailTab('keyword')">Keyword</div>
+          <div class="subtab ${state.seoDetailTab === "indicizzazione" ? "active" : ""}" onclick="setSeoDetailTab('indicizzazione')">Indicizzazione</div>
+        </div>
+
+        ${detailBody}
+      </div>
+    </div>
+
+    <div class="bottom-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+      <div class="panel">
+        <div style="font-weight:700;font-size:14px;margin-bottom:10px">⚠️ Problemi SEO (5)</div>
+        <div class="kv-list">
+          <div class="kv-row"><span class="kv-k">● 3 pagine senza meta description</span><span class="kv-v" style="color:#fbbf24">3 &gt;</span></div>
+          <div class="kv-row"><span class="kv-k">● 2 immagini senza attributo ALT</span><span class="kv-v" style="color:#fbbf24">2 &gt;</span></div>
+          <div class="kv-row"><span class="kv-k">● 1 errore nella struttura H1</span><span class="kv-v" style="color:#f87171">1 &gt;</span></div>
+          <div class="kv-row"><span class="kv-k">● 4 link interrotti (404)</span><span class="kv-v" style="color:#f87171">4 &gt;</span></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div style="font-weight:700;font-size:14px;margin-bottom:10px">🔑 Top Keyword <span class="detail-sub">(${escapeHtml(sel.name)})</span></div>
+        <div class="kv-list">
+          ${sel.top_keywords.map(k => `
+            <div class="kv-row">
+              <span class="kv-k">${escapeHtml(k.kw)}</span>
+              <span class="kv-v"><span class="badge provider">${escapeHtml(k.pos)}</span> <span style="color:${k.cls === "ok" ? "#34d399" : (k.cls === "warn" ? "#f87171" : "var(--muted)")};font-weight:700">${escapeHtml(k.delta)}</span></span>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+
+      <div class="panel">
+        <div style="font-weight:700;font-size:14px;margin-bottom:10px">🗂️ Indicizzazione</div>
+        <div class="ssl-box" style="margin-top:8px">
+          <div class="donut" style="width:74px;height:74px;background:conic-gradient(#10b981 360deg, #1e293b 0deg)">
+            <div class="donut-inner" style="width:54px;height:54px;font-size:14px">${sel.pages_indexed}<span style="display:block;font-size:9px;color:var(--muted)">Pagine</span></div>
+          </div>
+          <div class="kv-list" style="flex:1">
+            <div class="kv-row"><span class="kv-k" style="color:#34d399">● Indicizzate</span><span class="kv-v">${sel.pages_indexed}</span></div>
+            <div class="kv-row"><span class="kv-k">● Escluse</span><span class="kv-v">0</span></div>
+            <div class="kv-row"><span class="kv-k" style="color:#f87171">● Errori</span><span class="kv-v">0</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <span style="font-weight:700;font-size:14px">📈 Trend SEO <span class="detail-sub">(ultimi 30 giorni)</span></span>
+          <span class="badge online">+4%</span>
+        </div>
+        <div style="height:120px;border-radius:10px;background:linear-gradient(180deg, rgba(16,185,129,0.16) 0%, rgba(16,185,129,0.01) 100%);border:1px solid var(--border);padding:10px;display:flex;flex-direction:column;justify-content:space-between;">
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted)">
+            <span>95</span><span>+4%</span>
+          </div>
+          <svg viewBox="0 0 240 60" style="width:100%;height:56px;overflow:visible">
+            <polyline fill="none" stroke="#10b981" stroke-width="2.5" points="0,48 45,42 90,34 140,24 190,15 240,8" />
+            <circle cx="240" cy="8" r="3.5" fill="#10b981" />
+          </svg>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted)">
+            <span>12 Nov</span><span>19 Nov</span><span>26 Nov</span><span>3 Dic</span><span>11 Dic</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+
+function renderDnaWebDashboard() {
+  const futureSections = [
+    { id: "analytics", label: "Analytics", desc: "Traffico web, sessioni, sorgenti e comportamento utenti." },
+    { id: "performance", label: "Performance", desc: "Core Web Vitals, tempi di risposta e velocità di caricamento." },
+    { id: "sicurezza", label: "Sicurezza", desc: "Intestazioni HTTP, vulnerabilità, firewall e monitoraggio minacce." },
+    { id: "social", label: "Social", desc: "Presenza social, engagement, condivisioni e campagne collegate." },
+    { id: "ai-insights", label: "AI Insights", desc: "Analisi predittiva, suggerimenti automatici e sintesi operative." },
+  ];
+
+  const futureCards = futureSections.map(f => `
+    <div class="kpi-card" style="cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;gap:8px;" onclick="selectSection('${f.id}')">
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <span style="font-weight:700;font-size:14px;color:#fff">${escapeHtml(f.label)}</span>
+          <span class="badge provider" style="font-size:10px">In arrivo</span>
+        </div>
+        <div class="detail-sub" style="margin-top:6px;line-height:1.45">${escapeHtml(f.desc)}</div>
+      </div>
+      <div style="font-size:11px;color:#60a5fa;font-weight:600">Apri modulo →</div>
+    </div>
+  `).join("");
+
+  return `
+    <div class="section-banner">
+      <h2>🧭 Dashboard DNA WEB</h2>
+      <p>Panoramica unificata di Domini, SEO e voci future di DNA Web.</p>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:28px;">
+      <section>
+        <div class="section-banner" style="margin-bottom:12px">
+          <h3>🌐 Domini</h3>
+          <p>Gestione centralizzata dei domini, provider, DNS, certificati SSL e stato dei siti web.</p>
+        </div>
+        ${renderKpis()}
+        <div class="content-grid">
+          ${renderTable()}
+          ${renderDetail()}
+        </div>
+        ${renderBottomRow()}
+      </section>
+
+      <section style="padding-top:16px;border-top:1px solid var(--border);">
+        ${typeof renderSeoSection === "function" ? renderSeoSection() : ""}
+      </section>
+
+      <section style="padding-top:16px;border-top:1px solid var(--border);">
+        <div class="section-banner" style="margin-bottom:12px">
+          <h3>🚀 Voci Future</h3>
+          <p>Prossimi moduli in fase di sviluppo all'interno della suite DNA Web.</p>
+        </div>
+        <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr))">
+          ${futureCards}
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function renderSectionBody(activeSection, currentTabObj) {
+  if (activeSection === "dashboard") {
+    return renderDnaWebDashboard();
+  }
+  if (activeSection === "domini") {
+    return `
+      <div class="section-banner">
+        <h2>🌐 Domini</h2>
+        <p>Gestione centralizzata dei domini, provider, DNS, certificati SSL e stato dei siti web.</p>
+      </div>
+      ${renderKpis()}
+      <div class="content-grid">
+        ${renderTable()}
+        ${renderDetail()}
+      </div>
+      ${renderBottomRow()}
+    `;
+  }
+  if (activeSection === "seo" && typeof renderSeoSection === "function") {
+    return renderSeoSection();
+  }
+  return `
+    <div class="panel">
+      <div class="detail-title">${escapeHtml(currentTabObj.label)}</div>
+      <div class="detail-sub" style="margin-top:6px">
+        Modulo <strong>${escapeHtml(currentTabObj.label)}</strong> in preparazione per DNA Web.
+      </div>
+    </div>
+  `;
+}
 function render() {
   const root = document.getElementById("app");
   const isEmbed = new URLSearchParams(window.location.search).get("embed") === "1" || window.self !== window.top;
+  const isDashboard = state.activeSection === "dashboard";
   const isDomini = state.activeSection === "domini";
   const currentTabObj = TABS.find(t => t.id === state.activeSection) || TABS[0];
 
@@ -345,25 +832,7 @@ function render() {
           <div class="top-tabs">${renderTopTabs()}</div>
         </div>
 
-        ${isDomini ? `
-          <div class="section-banner">
-            <h2>🌐 Domini</h2>
-            <p>Gestione centralizzata dei domini, provider, DNS, certificati SSL e stato dei siti web.</p>
-          </div>
-          ${renderKpis()}
-          <div class="content-grid">
-            ${renderTable()}
-            ${renderDetail()}
-          </div>
-          ${renderBottomRow()}
-        ` : `
-          <div class="panel">
-            <div class="detail-title">${escapeHtml(currentTabObj.label)}</div>
-            <div class="detail-sub" style="margin-top:6px">
-              Modulo <strong>${escapeHtml(currentTabObj.label)}</strong> pronto per essere collegato dopo il completamento di <strong>Domini</strong>.
-            </div>
-          </div>
-        `}
+        ${renderSectionBody(state.activeSection, currentTabObj)}
       </main>
     </div>
   `;
