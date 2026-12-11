@@ -629,24 +629,108 @@ def save_modules_store(data: dict) -> None:
 def get_modules():
     return load_modules_store()
 
+
+def _probe_host_live(host: str, timeout: float = 2.5) -> dict:
+    """Verifica DNS, latenza HTTP/HTTPS reale e scadenza certificato TLS se presente."""
+    import ssl, time
+    from datetime import datetime, timezone
+
+    result = {
+        "reachable": False,
+        "http_code": None,
+        "latency_ms": None,
+        "ssl_valid": False,
+        "ssl_days": None,
+    }
+    if not host:
+        return result
+
+    t0 = time.perf_counter()
+    for scheme in ("https", "http"):
+        try:
+            req = Request(f"{scheme}://{host}", headers={"User-Agent": "DNA-Web/0.2"})
+            with urlopen(req, timeout=timeout) as resp:
+                result["http_code"] = resp.status
+                result["latency_ms"] = max(1, round((time.perf_counter() - t0) * 1000))
+                result["reachable"] = True
+                if scheme == "https":
+                    result["ssl_valid"] = True
+                break
+        except Exception:
+            continue
+
+    try:
+        ctx = ssl.create_default_context()
+        with socket.create_connection((host, 443), timeout=timeout) as sock:
+            with ctx.wrap_socket(sock, server_hostname=host) as ssock:
+                cert = ssock.getpeercert()
+                not_after = cert.get("notAfter") if cert else None
+                if not_after:
+                    exp_dt = datetime.strptime(not_after, "%b %d %H:%M:%S %Y %Z").replace(tzinfo=timezone.utc)
+                    days_left = (exp_dt - datetime.now(timezone.utc)).days
+                    result["ssl_days"] = days_left
+                    result["ssl_valid"] = days_left >= 0
+                    result["reachable"] = True
+    except Exception:
+        pass
+
+    return result
+
+
 @app.post("/api/modules/refresh")
 def refresh_modules(payload: dict = Body(default={})):
     data = load_modules_store()
     now_str = datetime.now().strftime("%d/%m/%Y %H:%M")
     data["updated_at"] = now_str
+
     for s in data.get("analytics", {}).get("sites", []):
         s["updated"] = now_str
-    for s in data.get("performance", {}).get("sites", []):
+
+    probes_cache = {}
+    def get_probe(host: str) -> dict:
+        if host not in probes_cache:
+            probes_cache[host] = _probe_host_live(host, timeout=2.5)
+        return probes_cache[host]
+
+    perf_sites = data.get("performance", {}).get("sites", [])
+    for s in perf_sites:
         s["last_check"] = now_str
-    data.setdefault("sicurezza", {}).setdefault("activities", []).insert(0, {
+        host = s.get("domain", "").strip()
+        if host:
+            pr = get_probe(host)
+            if pr["latency_ms"] is not None:
+                s["latency_ms"] = pr["latency_ms"]
+            if not pr["reachable"] and s.get("status") == "Online":
+                s["status"] = "Degradato"
+
+    sec = data.setdefault("sicurezza", {})
+    sec_sites = sec.get("sites", [])
+    for s in sec_sites:
+        host = s.get("domain", "").strip()
+        if host:
+            pr = get_probe(host)
+            if pr["ssl_days"] is not None:
+                s["ssl_days"] = pr["ssl_days"]
+                s["ssl_ok"] = pr["ssl_valid"]
+
+    if sec_sites:
+        sec["backups_active"] = sum(1 for s in sec_sites if s.get("backup_ok"))
+        sec["alerts_count"] = sum(
+            1 for s in sec_sites if (not s.get("backup_ok")) or (s.get("ssl_days", 90) <= 20)
+        )
+        sec["score"] = round(
+            sum(s.get("protection", 90) for s in sec_sites) / max(1, len(sec_sites))
+        )
+
+    sec.setdefault("activities", []).insert(0, {
         "type": "ok",
-        "title": "Scansione globale completata",
-        "sub": "Metriche Analytics, Performance e Sicurezza aggiornate.",
+        "title": "Scansione live completata",
+        "sub": f"Controllati {len(probes_cache)} host reali (HTTP/TLS/latenza).",
         "time": "Adesso"
     })
-    data["sicurezza"]["activities"] = data["sicurezza"]["activities"][:6]
+    sec["activities"] = sec["activities"][:6]
     save_modules_store(data)
-    return {"status": "ok", "updated_at": now_str, "data": data}
+    return {"status": "ok", "updated_at": now_str, "probed_hosts": probes_cache, "data": data}
 
 @app.post("/api/sicurezza/{site_id}/fix")
 def fix_site_security(site_id: str, payload: dict = Body(default={})):

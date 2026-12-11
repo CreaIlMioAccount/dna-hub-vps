@@ -1,5 +1,5 @@
 {
-  "updated_at": "11/12/2026 22:35",
+  "updated_at": "11/12/2026 23:14",
   "analytics": {
     "kpis": {
       "visitors_today": "1.245",
@@ -25,7 +25,7 @@
         "avg_time": "3m 42s",
         "trend": "↑ +12%",
         "trend_ok": true,
-        "updated": "11/12/2026 22:35",
+        "updated": "11/12/2026 23:14",
         "panel_visitors": "1.245",
         "panel_sessions": "1.892",
         "panel_pageviews": "5.438",
@@ -105,7 +105,7 @@
         "avg_time": "2m 58s",
         "trend": "↗ +8%",
         "trend_ok": true,
-        "updated": "11/12/2026 22:35",
+        "updated": "11/12/2026 23:14",
         "panel_visitors": "217",
         "panel_sessions": "331",
         "panel_pageviews": "987",
@@ -185,7 +185,7 @@
         "avg_time": "2m 37s",
         "trend": "↑ +15%",
         "trend_ok": true,
-        "updated": "11/12/2026 22:35",
+        "updated": "11/12/2026 23:14",
         "panel_visitors": "145",
         "panel_sessions": "268",
         "panel_pageviews": "702",
@@ -265,7 +265,7 @@
         "avg_time": "2m 11s",
         "trend": "↓ -6%",
         "trend_ok": false,
-        "updated": "11/12/2026 22:35",
+        "updated": "11/12/2026 23:14",
         "panel_visitors": "91",
         "panel_sessions": "157",
         "panel_pageviews": "684",
@@ -349,7 +349,7 @@
         "load_time": "1.2 s",
         "load_detail": "1.2 secondi",
         "trend": "up",
-        "last_check": "11/12/2026 22:35",
+        "last_check": "11/12/2026 23:14",
         "stability": "Ottima",
         "responsiveness": "Ottima",
         "fcp": "0.8 s",
@@ -370,7 +370,8 @@
             "time": "2.1 s",
             "badge_cls": "warn"
           }
-        ]
+        ],
+        "latency_ms": 232
       },
       {
         "id": "dna-hub",
@@ -385,7 +386,7 @@
         "load_time": "0.9 s",
         "load_detail": "0.9 secondi",
         "trend": "up",
-        "last_check": "11/12/2026 22:35",
+        "last_check": "11/12/2026 23:14",
         "stability": "Ottima",
         "responsiveness": "Ottima",
         "fcp": "0.6 s",
@@ -406,7 +407,8 @@
             "time": "1.1 s",
             "badge_cls": "ok"
           }
-        ]
+        ],
+        "latency_ms": 30
       },
       {
         "id": "archivio-libri",
@@ -421,7 +423,7 @@
         "load_time": "1.8 s",
         "load_detail": "1.8 secondi",
         "trend": "up",
-        "last_check": "11/12/2026 22:35",
+        "last_check": "11/12/2026 23:14",
         "stability": "Buona",
         "responsiveness": "Ottima",
         "fcp": "1.1 s",
@@ -442,7 +444,8 @@
             "time": "1.9 s",
             "badge_cls": "warn"
           }
-        ]
+        ],
+        "latency_ms": 31
       },
       {
         "id": "la-pompeiana-2",
@@ -457,7 +460,7 @@
         "load_time": "2.3 s",
         "load_detail": "2.3 secondi",
         "trend": "down",
-        "last_check": "11/12/2026 22:35",
+        "last_check": "11/12/2026 23:14",
         "stability": "Da migliorare",
         "responsiveness": "Buona",
         "fcp": "1.5 s",
@@ -478,7 +481,8 @@
             "time": "2.2 s",
             "badge_cls": "warn"
           }
-        ]
+        ],
+        "latency_ms": 26
       },
       {
         "id": "area-clienti",
@@ -493,7 +497,7 @@
         "load_time": "1.3 s",
         "load_detail": "1.3 secondi",
         "trend": "up",
-        "last_check": "11/12/2026 22:35",
+        "last_check": "11/12/2026 23:14",
         "stability": "Ottima",
         "responsiveness": "Ottima",
         "fcp": "0.8 s",
@@ -529,7 +533,7 @@
         "load_time": "0.8 s",
         "load_detail": "0.8 secondi",
         "trend": "up",
-        "last_check": "11/12/2026 22:35",
+        "last_check": "11/12/2026 23:14",
         "stability": "Ottima",
         "responsiveness": "Ottima",
         "fcp": "0.5 s",
@@ -550,7 +554,8 @@
             "time": "0.9 s",
             "badge_cls": "ok"
           }
-        ]
+        ],
+        "latency_ms": 71
       },
       {
         "id": "cdn-assets",
@@ -565,7 +570,7 @@
         "load_time": "0.5 s",
         "load_detail": "0.5 secondi",
         "trend": "up",
-        "last_check": "11/12/2026 22:35",
+        "last_check": "11/12/2026 23:14",
         "stability": "Ottima",
         "responsiveness": "Ottima",
         "fcp": "0.3 s",
@@ -601,7 +606,7 @@
         "load_time": "1.0 s",
         "load_detail": "1.0 secondi",
         "trend": "up",
-        "last_check": "11/12/2026 22:35",
+        "last_check": "11/12/2026 23:14",
         "stability": "Ottima",
         "responsiveness": "Ottima",
         "fcp": "0.7 s",
@@ -627,11 +632,11 @@
     ]
   },
   "sicurezza": {
-    "score": 92,
+    "score": 91,
     "ssl_valid": 8,
     "backups_active": 7,
     "dns_secure": 8,
-    "alerts_count": 2,
+    "alerts_count": 1,
     "sites": [
       {
         "id": "dna-informatica",
@@ -639,7 +644,7 @@
         "badge": "N",
         "domain": "dnainformatica.com",
         "ssl_ok": true,
-        "ssl_days": 74,
+        "ssl_days": 87,
         "backup_ok": true,
         "dns_ok": true,
         "protection": 94,
@@ -652,7 +657,7 @@
         "badge": "H",
         "domain": "hub.dnainformatica.com",
         "ssl_ok": true,
-        "ssl_days": 82,
+        "ssl_days": 44,
         "backup_ok": true,
         "dns_ok": true,
         "protection": 96,
@@ -665,7 +670,7 @@
         "badge": "A",
         "domain": "archivio-libri.dnainformatica.com",
         "ssl_ok": true,
-        "ssl_days": 65,
+        "ssl_days": 73,
         "backup_ok": true,
         "dns_ok": true,
         "protection": 89,
@@ -678,7 +683,7 @@
         "badge": "L",
         "domain": "lapompeiana2.it",
         "ssl_ok": true,
-        "ssl_days": 12,
+        "ssl_days": 69,
         "backup_ok": false,
         "dns_ok": true,
         "protection": 74,
@@ -704,7 +709,7 @@
         "badge": "W",
         "domain": "web.hub.dnainformatica.com",
         "ssl_ok": true,
-        "ssl_days": 85,
+        "ssl_days": 89,
         "backup_ok": true,
         "dns_ok": true,
         "protection": 95,
@@ -739,6 +744,12 @@
       }
     ],
     "activities": [
+      {
+        "type": "ok",
+        "title": "Scansione live completata",
+        "sub": "Controllati 8 host reali (HTTP/TLS/latenza).",
+        "time": "Adesso"
+      },
       {
         "type": "ok",
         "title": "SSL verificato",
