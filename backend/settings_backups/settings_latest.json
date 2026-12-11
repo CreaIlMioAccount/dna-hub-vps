@@ -10,7 +10,7 @@
   },
   "appearance": {
     "theme": "dark",
-    "accent": "indigo",
+    "accent": "emerald",
     "compact_ui": false,
     "animations": true
   },
@@ -114,5 +114,5 @@
       "icon": "fa-solid fa-water"
     }
   ],
-  "last_backup_at": "11/12/2026 13:01"
+  "last_backup_at": "11/12/2026 16:07"
 }

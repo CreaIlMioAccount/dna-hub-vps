@@ -1,13 +1,49 @@
 <aside class="w-64 bg-[#181b26] border-r border-[#2a2e3f] flex flex-col shrink-0">
     <!-- Logo / Brand Header -->
-    <div class="h-16 flex items-center gap-3 px-6 border-b border-[#2a2e3f]">
-        <svg class="w-8 h-8 text-blue-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path>
+    <div class="w-full h-20 shrink-0 flex items-center justify-center px-3 border-b border-[#2a2e3f]">
+        <svg id="dna-brand-logo" viewBox="0 0 260 72" class="w-full h-full max-h-16 text-white" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Logo Dna Hub">
+            <defs>
+                <linearGradient id="dnaLogoGradA" x1="8" y1="8" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#fef08a"/>
+                    <stop offset="50%" stop-color="#facc15"/>
+                    <stop offset="100%" stop-color="#d97706"/>
+                </linearGradient>
+                <linearGradient id="dnaLogoGradB" x1="64" y1="8" x2="8" y2="64" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#fde68a"/>
+                    <stop offset="55%" stop-color="#eab308"/>
+                    <stop offset="100%" stop-color="#b45309"/>
+                </linearGradient>
+                <linearGradient id="dnaLogoTextGrad" x1="115" y1="18" x2="175" y2="42" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#fde047"/>
+                    <stop offset="100%" stop-color="#f59e0b"/>
+                </linearGradient>
+            </defs>
+
+            <!-- Simbolo Doppia Elica DNA -->
+            <g transform="translate(8, 6)">
+                <rect x="0" y="0" width="60" height="60" rx="14" fill="url(#dnaLogoGradA)" fill-opacity="0.14" stroke="url(#dnaLogoGradA)" stroke-width="1.5"/>
+                <!-- Filamenti -->
+                <path d="M18 12C18 24 42 24 42 30C42 36 18 36 18 48" stroke="url(#dnaLogoGradA)" stroke-width="3.2" stroke-linecap="round"/>
+                <path d="M42 12C42 24 18 24 18 30C18 36 42 36 42 48" stroke="url(#dnaLogoGradB)" stroke-width="3.2" stroke-linecap="round"/>
+                <!-- Pioli di collegamento -->
+                <line class="dna-logo-rung" x1="22" y1="16" x2="38" y2="16" stroke="#fde047" stroke-width="2" stroke-linecap="round" stroke-opacity="0.85"/>
+                <line class="dna-logo-rung" x1="24" y1="30" x2="36" y2="30" stroke="#fde68a" stroke-width="2" stroke-linecap="round" stroke-opacity="0.9"/>
+                <line class="dna-logo-rung" x1="22" y1="44" x2="38" y2="44" stroke="#fde047" stroke-width="2" stroke-linecap="round" stroke-opacity="0.85"/>
+                <!-- Nodi -->
+                <circle class="dna-logo-node" cx="18" cy="12" r="2.5" fill="#fef08a"/>
+                <circle class="dna-logo-node" cx="42" cy="12" r="2.5" fill="#fde68a"/>
+                <circle class="dna-logo-node" cx="18" cy="48" r="2.5" fill="#f59e0b"/>
+                <circle class="dna-logo-node" cx="42" cy="48" r="2.5" fill="#eab308"/>
+            </g>
+
+            <!-- Testo Brand -->
+            <text class="dna-logo-wordmark" x="80" y="36" fill="currentColor" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="24" font-weight="800" letter-spacing="-0.5">
+                Dna <tspan fill="url(#dnaLogoTextGrad)">Hub</tspan>
+            </text>
+            <text class="dna-logo-subtitle" x="81" y="53" fill="#94a3b8" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="600" letter-spacing="2.2">
+                ARCHITECTURE &amp; VPS
+            </text>
         </svg>
-        <div class="overflow-hidden">
-            <h1 class="text-white font-bold text-base leading-tight truncate">DNA Hub</h1>
-            <span class="text-[10px] text-slate-500 uppercase tracking-wider block">Architecture & VPS</span>
-        </div>
     </div>
 
     <!-- Navigation Menu (Solo 2 voci: Dashboard e VPS) -->
@@ -15,14 +51,14 @@
         <!-- 1. Dashboard -->
         <a href="#" id="nav-dashboard" onclick="handleNavClick('dashboard', this); return false;"
            class="nav-item w-full flex items-center gap-3 px-4 py-2.5 rounded-lg bg-blue-600 text-white transition-colors shadow-sm">
-            <i class="fa-solid fa-house w-4 text-center"></i> 
+            <i class="fa-solid fa-house w-4 text-center"></i>
             <span>Dashboard</span>
         </a>
 
         <!-- 2. VPS (Unico blocco con tutte le categorie) -->
         <a href="#" id="nav-vps" onclick="handleNavClick('vps', this); return false;"
            class="nav-item w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-slate-400 hover:bg-[#1f2333] hover:text-slate-200 transition-colors">
-            <i class="fa-solid fa-server w-4 text-center"></i> 
+            <i class="fa-solid fa-server w-4 text-center"></i>
             <span>VPS</span>
         </a>
     </nav>
