@@ -143,6 +143,16 @@ def add_domain(payload: DomainCreate):
         "kind": "add",
     })
     save_store(store)
+    _slug = _hub_v2_slug(new_dom.get("domain") or new_dom.get("name") or "")
+    if _slug:
+        _forward_to_hub_v2("POST", "/api/projects", {
+            "id": _slug,
+            "name": new_dom.get("name") or new_dom.get("domain"),
+            "domain": new_dom.get("domain"),
+            "status": new_dom.get("status") or "Online",
+            "ssl_status": "Attivo" if new_dom.get("ssl_valid", True) else "Scaduto",
+            "provider": new_dom.get("provider") or "VPS",
+        })
     return new_dom
 
 
@@ -161,6 +171,9 @@ def delete_domain(domain_id: int):
         "kind": "info",
     })
     save_store(store)
+    _del_slug = _hub_v2_slug(target.get("domain") or str(domain_id))
+    if _del_slug:
+        _forward_to_hub_v2("DELETE", f"/api/projects/{urllib.parse.quote(_del_slug)}")
     return {"deleted": domain_id}
 
 
@@ -837,6 +850,26 @@ import urllib.request
 import urllib.error
 
 
+def _hub_v2_slug(domain_or_id: str) -> str:
+    return "".join(ch if ch.isalnum() or ch == "-" else "-" for ch in str(domain_or_id).strip().lower()).strip("-")
+
+
+def _forward_to_hub_v2(method: str, path: str, payload: dict | None = None) -> None:
+    url = f"http://127.0.0.1:8000{path}"
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    headers = (
+        {"Content-Type": "application/json", "Accept": "application/json"}
+        if payload is not None
+        else {"Accept": "application/json"}
+    )
+    try:
+        req = urllib.request.Request(url, data=data, headers=headers, method=method)
+        with urllib.request.urlopen(req, timeout=2.0):
+            pass
+    except Exception:
+        pass
+
+
 def _fetch_hub_json(path: str, timeout: float = 2.0):
     url = f"http://127.0.0.1:8000{path}"
     try:
@@ -878,7 +911,7 @@ def sync_from_dna_hub():
     return {
         "status": "ok",
         "hub_reachable": bool(projects or hub_settings or vps_settings),
-        "theme": hub_settings.get("appearance", {}),
+        "theme": hub_settings.get("appearance") or hub_settings,
         "company": hub_settings.get("company", {}),
         "locale": hub_settings.get("locale", {}),
         "vps_settings": vps_settings,

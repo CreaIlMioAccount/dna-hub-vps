@@ -2831,6 +2831,36 @@ async function syncFromHub() {
     if (hubData && hubData.theme) {
       applyHubTheme(hubData.theme);
     }
+    const extra = Array.isArray(hubData?.domains_from_hub) ? hubData.domains_from_hub : (Array.isArray(hubData?.projects) ? hubData.projects : []);
+    if (Array.isArray(state.domains) && hubData?.hub_reachable !== false) {
+      const hubDomSet = new Set(extra.map(x => (x.domain || "").toLowerCase()).filter(Boolean));
+      const hubIdSet = new Set(extra.map(x => String(x.id || "")).filter(Boolean));
+      state.domains = state.domains.filter(d => d.source !== "dna_hub" || hubDomSet.has((d.domain || "").toLowerCase()) || hubIdSet.has(String(d.id)));
+      const seenDom = new Set(state.domains.map(d => (d.domain || "").toLowerCase()));
+      const seenId = new Set(state.domains.map(d => String(d.id)));
+      for (const item of extra) {
+        const domKey = (item.domain || "").toLowerCase();
+        const idKey = String(item.id || "");
+        if ((domKey && seenDom.has(domKey)) || (idKey && seenId.has(idKey))) continue;
+        state.domains.push({
+          ...item,
+          id: item.id,
+          name: item.name || item.domain || item.id,
+          domain: item.domain || "",
+          status: item.status || "Online",
+          ssl_valid: item.ssl_valid ?? true,
+          dns_status: item.dns_status || "OK",
+          provider: item.provider || "Aruba Cloud",
+          hosting: item.hosting || "VPS",
+          vps: item.vps || "VPS 01",
+          days_left: item.days_left ?? 365,
+          dns_records: item.dns_records || [],
+          architecture: item.architecture || ["Internet", "DNS", "VPS 01", "Nginx", "DNA Hub"],
+        });
+        if (domKey) seenDom.add(domKey);
+        if (idKey) seenId.add(idKey);
+      }
+    }
     if (typeof render === "function") {
       render();
     }
@@ -2845,5 +2875,11 @@ if (!window.__dnaHubPollStarted) {
 window.__dnaHubPollStarted = true;
 setInterval(() => {
 if (typeof syncFromHub === "function") syncFromHub();
-}, 5000);
+}, 1500);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && typeof syncFromHub === "function") syncFromHub();
+});
+window.addEventListener("focus", () => {
+  if (typeof syncFromHub === "function") syncFromHub();
+});
 }

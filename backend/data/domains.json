@@ -109,6 +109,18 @@
   ],
   "activities": [
     {
+      "title": "Dominio rimosso",
+      "target": "test-bidi-8002.it",
+      "time": "Adesso",
+      "kind": "info"
+    },
+    {
+      "title": "Nuovo dominio aggiunto",
+      "target": "test-bidi-8002.it",
+      "time": "Adesso",
+      "kind": "add"
+    },
+    {
       "title": "Allineamento domini da scansione live",
       "target": "8 host verificati",
       "time": "Adesso",
