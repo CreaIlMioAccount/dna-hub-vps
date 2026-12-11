@@ -1320,7 +1320,7 @@ function renderPerformanceSection() {
     s.name.toLowerCase().includes(q) ||
     s.domain.toLowerCase().includes(q)
   );
-  const sel = perfSites.find(s => s.id === state.perfSiteId) || perfSites[0];
+  const sel = PERF_SITES.find(s => s.id === state.perfSiteId) || PERF_SITES[0];
 
   const pillColor = (val) => {
     if (val >= 90) return { bg: "rgba(16,185,129,0.16)", fg: "#34d399" };
@@ -1645,6 +1645,10 @@ function selectSecSite(id) {
 
 function renderSicurezzaSection() {
   const sel = SEC_SITES.find(s => s.id === state.secSiteId) || SEC_SITES[0];
+  const secScore = Math.round(
+    SEC_SITES.reduce((acc, item) => acc + (Number(item.protection) || 0), 0) /
+    Math.max(1, SEC_SITES.length)
+  );
 
   const rowsHtml = SEC_SITES.map(s => {
     const isSel = s.id === sel.id;
