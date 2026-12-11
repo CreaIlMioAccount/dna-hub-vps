@@ -1756,26 +1756,42 @@ function renderSicurezzaSection() {
       </div>
 
       <div style="display:flex;flex-direction:column;gap:16px">
-        <div class="panel">
-          <div style="font-weight:700;font-size:15px;margin-bottom:12px">🛡️ Avvisi di Sicurezza <span class="detail-sub">(2)</span></div>
-          <div style="display:flex;flex-direction:column;gap:10px">
-            <div style="padding:12px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.35)">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-                <span style="font-weight:700;font-size:13px;color:#fbbf24">⚠️ SSL in scadenza</span>
-                <span style="padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(245,158,11,0.2);color:#fbbf24">12 giorni</span>
+        ${(() => {
+          const dynAlerts = (typeof state !== "undefined" && state.modulesData && state.modulesData.sicurezza && Array.isArray(state.modulesData.sicurezza.alerts))
+            ? state.modulesData.sicurezza.alerts
+            : [
+                { level: "warn", badge: "12 giorni", title: "SSL in scadenza", desc: "Il certificato di lapompeiana2.it scade tra 12 giorni." },
+                { level: "crit", badge: "Critico", title: "Backup non attivo", desc: "Nessun backup configurato per lapompeiana2.it." }
+              ];
+          const alertsHtml = dynAlerts.length
+            ? dynAlerts.map(a => {
+                const isCrit = a.level === "crit";
+                const boxBg = isCrit ? "rgba(248,113,113,0.08)" : "rgba(245,158,11,0.08)";
+                const boxBorder = isCrit ? "rgba(248,113,113,0.35)" : "rgba(245,158,11,0.35)";
+                const titleColor = isCrit ? "#f87171" : "#fbbf24";
+                const badgeHtml = isCrit
+                  ? `<span class="badge offline" style="font-size:11px">${escapeHtml(a.badge || "Critico")}</span>`
+                  : `<span style="padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(245,158,11,0.2);color:#fbbf24">${escapeHtml(a.badge || "Avviso")}</span>`;
+                return `
+                  <div style="padding:12px;border-radius:10px;background:${boxBg};border:1px solid ${boxBorder}">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                      <span style="font-weight:700;font-size:13px;color:${titleColor}">⚠️ ${escapeHtml(a.title || "Avviso sicurezza")}</span>
+                      ${badgeHtml}
+                    </div>
+                    <div class="detail-sub" style="margin-top:4px">${escapeHtml(a.desc || "")}</div>
+                  </div>
+                `;
+              }).join("")
+            : `<div class="detail-sub">Nessun avviso attivo: certificati e backup risultano regolari.</div>`;
+          return `
+            <div class="panel">
+              <div style="font-weight:700;font-size:15px;margin-bottom:12px">🛡️ Avvisi di Sicurezza <span class="detail-sub">(${dynAlerts.length})</span></div>
+              <div style="display:flex;flex-direction:column;gap:10px">
+                ${alertsHtml}
               </div>
-              <div class="detail-sub" style="margin-top:4px">Il certificato di lapompeiana2.it scade tra 12 giorni.</div>
             </div>
-
-            <div style="padding:12px;border-radius:10px;background:rgba(248,113,113,0.08);border:1px solid rgba(248,113,113,0.35)">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-                <span style="font-weight:700;font-size:13px;color:#f87171">⚠️ Backup non attivo</span>
-                <span class="badge offline" style="font-size:11px">Critico</span>
-              </div>
-              <div class="detail-sub" style="margin-top:4px">Nessun backup configurato per lapompeiana2.it.</div>
-            </div>
-          </div>
-        </div>
+          `;
+        })()}
 
         <div class="panel">
           <div style="font-weight:700;font-size:15px;margin-bottom:12px">🕒 Attività Recenti</div>
