@@ -2807,6 +2807,7 @@ function applyHubTheme(themeObj) {
     purple: { main: "#7c3aed", soft: "rgba(124, 58, 237, 0.16)" },
     amber: { main: "#f59e0b", soft: "rgba(245, 158, 11, 0.16)" },
     rose: { main: "#e11d48", soft: "rgba(225, 29, 72, 0.16)" },
+    gold: { main: "#eab308", soft: "rgba(234, 179, 8, 0.18)" },
   };
   const chosen = accents[themeObj.accent] || accents.emerald;
   document.documentElement.style.setProperty("--blue", chosen.main);
@@ -2837,3 +2838,10 @@ async function syncFromHub() {
 }
 
 syncFromHub();
+
+if (!window.__dnaHubPollStarted) {
+window.__dnaHubPollStarted = true;
+setInterval(() => {
+if (typeof syncFromHub === "function") syncFromHub();
+}, 5000);
+}
