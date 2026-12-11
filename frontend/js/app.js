@@ -2813,6 +2813,8 @@ function applyHubTheme(themeObj) {
   document.documentElement.style.setProperty("--blue", chosen.main);
   document.documentElement.style.setProperty("--blue-soft", chosen.soft);
   document.documentElement.style.setProperty("--hub-accent", chosen.main);
+  document.documentElement.style.setProperty("--green", chosen.main);
+  document.documentElement.style.setProperty("--green-soft", chosen.soft);
 
   if (document.body) {
     document.body.classList.toggle("compact-ui", Boolean(themeObj.compact_ui));

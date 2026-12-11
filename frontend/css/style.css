@@ -86,7 +86,7 @@ body {
 .sub-nav { margin-left: 16px; padding-left: 10px; border-left: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; margin-top: 2px; margin-bottom: 6px; }
 .sub-item { padding: 7px 10px; border-radius: 7px; font-size: 12.5px; color: var(--muted); cursor: pointer; display: flex; align-items: center; gap: 8px; }
 .sub-item:hover { color: var(--text); background: rgba(255,255,255,0.03); }
-.sub-item.active { background: var(--blue-soft); color: #93c5fd; font-weight: 600; }
+.sub-item.active { background: var(--blue-soft); color: var(--blue); font-weight: 600; }
 
 .main { padding: 18px 22px 28px; display: flex; flex-direction: column; gap: 16px; }
 
@@ -190,13 +190,13 @@ th {
 td { padding: 10px 8px; border-bottom: 1px solid rgba(29,41,61,0.55); vertical-align: middle; }
 tr.dom-row { cursor: pointer; }
 tr.dom-row:hover td { background: rgba(255,255,255,0.025); }
-tr.dom-row.selected td { background: rgba(37,99,235,0.09); }
+tr.dom-row.selected td { background: var(--blue-soft); }
 
 .badge {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
 }
-.badge.online { background: var(--green-soft); color: #34d399; }
+.badge.online { background: var(--green-soft); color: var(--green); }
 .badge.offline { background: var(--red-soft); color: #f87171; }
 .badge.provider { background: rgba(245,158,11,0.12); color: #fbbf24; }
 
@@ -209,14 +209,14 @@ tr.dom-row.selected td { background: rgba(37,99,235,0.09); }
   padding: 6px 2px 9px; font-size: 12px; color: var(--muted); cursor: pointer;
   border-bottom: 2px solid transparent;
 }
-.subtab.active { color: #60a5fa; border-bottom-color: var(--blue); font-weight: 600; }
+.subtab.active { color: var(--blue); border-bottom-color: var(--blue); font-weight: 600; }
 
 .kv-list { display: flex; flex-direction: column; gap: 9px; font-size: 12.5px; }
 .kv-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .kv-k { color: var(--muted); }
 .kv-v { font-weight: 600; text-align: right; }
-.kv-v.ok { color: #34d399; }
-.kv-v.link { color: #60a5fa; }
+.kv-v.ok { color: var(--green); }
+.kv-v.link { color: var(--blue); }
 
 .detail-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
 
