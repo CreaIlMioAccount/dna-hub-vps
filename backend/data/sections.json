@@ -1,0 +1,12 @@
+{
+  "sections": [
+    {"id": "dashboard", "label": "Dashboard"},
+    {"id": "domini", "label": "Domini"},
+    {"id": "seo", "label": "SEO"},
+    {"id": "analytics", "label": "Analytics"},
+    {"id": "performance", "label": "Performance"},
+    {"id": "sicurezza", "label": "Sicurezza"},
+    {"id": "social", "label": "Social"},
+    {"id": "ai-insights", "label": "AI Insights"}
+  ]
+}

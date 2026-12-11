@@ -1,0 +1,133 @@
+{
+  "domains": [
+    {
+      "id": 1,
+      "name": "DNA Informatica",
+      "domain": "dnainformatica.com",
+      "provider": "Aruba",
+      "hosting": "VPS Aruba",
+      "vps": "VPS 01 - Aruba",
+      "repo": "dna-hub-vps",
+      "ssl_valid": true,
+      "ssl_issuer": "Let's Encrypt",
+      "expires_at": "2027-04-14",
+      "days_left": 489,
+      "status": "Online",
+      "dns_status": "Configurato",
+      "dns_records": [
+        {
+          "type": "A",
+          "host": "@",
+          "value": "VPS 01"
+        },
+        {
+          "type": "A",
+          "host": "hub",
+          "value": "VPS 01"
+        },
+        {
+          "type": "A",
+          "host": "web.hub",
+          "value": "VPS 01"
+        }
+      ],
+      "architecture": [
+        "Internet",
+        "Provider (Aruba)",
+        "DNS",
+        "VPS 01",
+        "Nginx",
+        "DNA Web",
+        "JSON / DB"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "DNA Hub",
+      "domain": "hub.dnainformatica.com",
+      "provider": "Aruba",
+      "hosting": "VPS Aruba",
+      "vps": "VPS 01 - Aruba",
+      "repo": "dna-hub-vps",
+      "ssl_valid": true,
+      "ssl_issuer": "Let's Encrypt",
+      "expires_at": "2027-04-14",
+      "days_left": 489,
+      "status": "Online",
+      "dns_status": "Configurato (188.213.175.111)",
+      "dns_records": [
+        {
+          "type": "A",
+          "host": "hub",
+          "value": "VPS 01"
+        }
+      ],
+      "architecture": [
+        "Internet",
+        "Provider (Aruba)",
+        "DNS",
+        "VPS 01",
+        "Nginx",
+        "DNA Hub (:8000)",
+        "Backend"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "DNA Web",
+      "domain": "web.hub.dnainformatica.com",
+      "provider": "Aruba",
+      "hosting": "VPS Aruba",
+      "vps": "VPS 01 - Aruba",
+      "repo": "dna-web",
+      "ssl_valid": true,
+      "ssl_issuer": "Let's Encrypt",
+      "expires_at": "2027-03-11",
+      "days_left": 455,
+      "status": "Online",
+      "dns_status": "Configurato",
+      "dns_records": [
+        {
+          "type": "A",
+          "host": "web.hub",
+          "value": "VPS 01"
+        }
+      ],
+      "architecture": [
+        "Internet",
+        "Provider (Aruba)",
+        "DNS",
+        "VPS 01",
+        "Nginx",
+        "DNA Web (:8002)",
+        "Data Store"
+      ]
+    }
+  ],
+  "activities": [
+    {
+      "title": "Verifica dominio completata",
+      "target": "hub.dnainformatica.com (Online)",
+      "time": "Adesso",
+      "kind": "ok"
+    },
+    {
+      "title": "Certificato SSL attivo",
+      "target": "web.hub.dnainformatica.com",
+      "time": "Oggi",
+      "kind": "ok"
+    },
+    {
+      "title": "Inizializzato progetto DNA Web",
+      "target": "sala_di_controllo/dna_web (:8002)",
+      "time": "Oggi",
+      "kind": "info"
+    },
+    {
+      "title": "Configurato reverse proxy Nginx",
+      "target": "web.hub.dnainformatica.com",
+      "time": "Oggi",
+      "kind": "add"
+    }
+  ]
+}
