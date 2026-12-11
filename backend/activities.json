@@ -1,5 +1,53 @@
 [
   {
+    "id": "20261211123313439910",
+    "type": "settings",
+    "title": "Impostazioni di sistema aggiornate",
+    "status": "success",
+    "date": "11/12/2026",
+    "time": "12:33"
+  },
+  {
+    "id": "20261211114016487397",
+    "type": "users",
+    "title": "Aggiornato utente – Andrea Di Napoli",
+    "status": "info",
+    "date": "11/12/2026",
+    "time": "11:40"
+  },
+  {
+    "id": "20261211114012710993",
+    "type": "users",
+    "title": "Aggiornato utente – Andrea Di Napoli",
+    "status": "info",
+    "date": "11/12/2026",
+    "time": "11:40"
+  },
+  {
+    "id": "20261211114007847183",
+    "type": "users",
+    "title": "Aggiornato utente – Andrea Di Napoli",
+    "status": "info",
+    "date": "11/12/2026",
+    "time": "11:40"
+  },
+  {
+    "id": "20261211114001289116",
+    "type": "users",
+    "title": "Aggiornato utente – Andrea Di Napoli",
+    "status": "info",
+    "date": "11/12/2026",
+    "time": "11:40"
+  },
+  {
+    "id": "20261211111916743445",
+    "type": "update",
+    "title": "Progetto aggiornato – La Pompeiana 2",
+    "status": "info",
+    "date": "11/12/2026",
+    "time": "11:19"
+  },
+  {
     "id": "20261210215323831119",
     "type": "settings",
     "title": "Impostazioni di sistema aggiornate",

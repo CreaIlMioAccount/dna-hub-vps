@@ -379,6 +379,30 @@
   ],
   "access_logs": [
     {
+      "time": "11/12/2026, 11:40",
+      "user": "Andrea Di Napoli",
+      "event": "Profilo aggiornato (Ruolo: Super Admin, Stato: Attivo)",
+      "status": "ok"
+    },
+    {
+      "time": "11/12/2026, 11:40",
+      "user": "Andrea Di Napoli",
+      "event": "Profilo aggiornato (Ruolo: Admin, Stato: Attivo)",
+      "status": "ok"
+    },
+    {
+      "time": "11/12/2026, 11:40",
+      "user": "Andrea Di Napoli",
+      "event": "Profilo aggiornato (Ruolo: Super Admin, Stato: Attivo)",
+      "status": "ok"
+    },
+    {
+      "time": "11/12/2026, 11:40",
+      "user": "Andrea Di Napoli",
+      "event": "Profilo aggiornato (Ruolo: Admin, Stato: Attivo)",
+      "status": "ok"
+    },
+    {
       "time": "10/12/2026, 20:17",
       "user": "Andrea Di Napoli",
       "event": "Permessi modulari aggiornati",

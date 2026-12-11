@@ -1,7 +1,22 @@
 <!DOCTYPE html>
 <html lang="it">
 <head>
+
+
+
+
+
+
+
+
+
+
+    
     <script>
+        if ('scrollRestoration' in history) {
+            history.scrollRestoration = 'manual';
+        }
+
         // Controlla subito se l'utente è autenticato
         (async function checkAuth() {
             try {
@@ -47,7 +62,7 @@
         <!-- ========================================== -->
         <!-- AREA CONTENUTO PRINCIPALE - VOCE UNICA VPS -->
         <!-- ========================================== -->
-        <div class="flex-1 overflow-y-auto relative" x-data="dashboard()" x-init="init()">
+        <div id="main-scroll-area" class="flex-1 overflow-y-auto relative" x-data="dashboard()" x-init="init()">
 
             <!-- VISTA DASHBOARD (Lasceremo invariata come richiesto) -->
             <div id="view-dashboard" class="hidden p-6 space-y-6">
@@ -66,26 +81,28 @@
             <!-- ================================================================== -->
             <div id="view-vps" class="p-6 space-y-10">
 
-                <!-- Intestazione Generale Voce VPS -->
-                <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-                    <div>
-                        <div class="flex items-center gap-2.5">
-                            <span class="w-8 h-8 rounded-lg bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center">
-                                <i class="fa-solid fa-server"></i>
-                            </span>
-                            <h1 class="text-2xl font-bold text-white">VPS</h1>
+                <!-- Intestazione Generale Voce VPS (FISSA IN ALTO DURANTE LO SCROLL) -->
+                <div class="sticky top-0 z-30 bg-[#0f111a]/95 backdrop-blur-md pt-1 pb-3 -mt-1">
+                    <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4 shadow-lg shadow-black/30">
+                        <div>
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-8 h-8 rounded-lg bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center">
+                                    <i class="fa-solid fa-server"></i>
+                                </span>
+                                <h1 class="text-2xl font-bold text-white">VPS</h1>
+                            </div>
+                            <p class="text-slate-400 text-xs mt-1.5">
+                                Ambiente unificato impilato in sequenza: Progetti, VPS Manager, Servizi, DNA Knowledge, Utenti e Accessi e Impostazioni.
+                            </p>
                         </div>
-                        <p class="text-slate-400 text-xs mt-1.5">
-                            Ambiente unificato impilato in sequenza: Progetti, VPS Manager, Servizi, DNA Knowledge, Utenti e Accessi e Impostazioni.
-                        </p>
-                    </div>
-                    <div class="flex flex-wrap gap-2 text-xs">
-                        <a href="#vps-section-projects" class="px-3 py-1.5 rounded-lg bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] text-slate-200">Progetti</a>
-                        <a href="#vps-section-manager" class="px-3 py-1.5 rounded-lg bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] text-slate-200">VPS Manager</a>
-                        <a href="#vps-section-services" class="px-3 py-1.5 rounded-lg bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] text-slate-200">Servizi</a>
-                        <a href="#vps-section-knowledge" class="px-3 py-1.5 rounded-lg bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] text-slate-200">DNA Knowledge</a>
-                        <a href="#vps-section-users" class="px-3 py-1.5 rounded-lg bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] text-slate-200">Utenti e Accessi</a>
-                        <a href="#vps-section-settings" class="px-3 py-1.5 rounded-lg bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] text-slate-200">Impostazioni</a>
+                        <div class="flex flex-wrap gap-2 text-xs">
+                            <a href="#vps-section-projects" class="px-3 py-1.5 rounded-lg bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] text-slate-200">Progetti</a>
+                            <a href="#vps-section-manager" class="px-3 py-1.5 rounded-lg bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] text-slate-200">VPS Manager</a>
+                            <a href="#vps-section-services" class="px-3 py-1.5 rounded-lg bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] text-slate-200">Servizi</a>
+                            <a href="#vps-section-knowledge" class="px-3 py-1.5 rounded-lg bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] text-slate-200">DNA Knowledge</a>
+                            <a href="#vps-section-users" class="px-3 py-1.5 rounded-lg bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] text-slate-200">Utenti e Accessi</a>
+                            <a href="#vps-section-settings" class="px-3 py-1.5 rounded-lg bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] text-slate-200">Impostazioni</a>
+                        </div>
                     </div>
                 </div>
 
@@ -905,6 +922,46 @@
                 <!-- ============================================================== -->
                 <!-- 5. UTENTI E ACCESSI                                            -->
                 <!-- ============================================================== -->
+                <style>
+                    .ua-switch {
+                        position: relative;
+                        display: inline-block;
+                        width: 34px;
+                        height: 18px;
+                        flex-shrink: 0;
+                    }
+                    .ua-switch input {
+                        opacity: 0;
+                        width: 0;
+                        height: 0;
+                    }
+                    .ua-slider {
+                        position: absolute;
+                        cursor: pointer;
+                        inset: 0;
+                        background-color: #334155;
+                        transition: .2s;
+                        border-radius: 999px;
+                    }
+                    .ua-slider:before {
+                        position: absolute;
+                        content: "";
+                        height: 14px;
+                        width: 14px;
+                        left: 2px;
+                        bottom: 2px;
+                        background-color: #ffffff;
+                        transition: .2s;
+                        border-radius: 50%;
+                    }
+                    .ua-switch input:checked + .ua-slider {
+                        background-color: #2563eb;
+                    }
+                    .ua-switch input:checked + .ua-slider:before {
+                        transform: translateX(16px);
+                    }
+                </style>
+
                 <section id="vps-section-users" class="space-y-6 scroll-mt-4">
                     <div id="view-users" class="space-y-6">
                         <div class="border-b border-[#2a2e3f] pb-3">
@@ -912,14 +969,16 @@
                                 <i class="fa-solid fa-users-gear text-indigo-400"></i> Utenti e Accessi
                             </h2>
                             <p class="text-slate-400 text-xs mt-1">
-                                Gestione account, ruoli, permessi modulari, sessioni attive, log degli accessi e inviti.
+                                Gestione utenti, ruoli, permessi modulari e controllo accessi.
                             </p>
                         </div>
 
                         <!-- 4 Card KPI Utenti -->
                         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                             <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4 flex items-center gap-4">
-                                <div class="w-12 h-12 rounded-xl bg-blue-500/15 border border-blue-500/25 text-blue-400 flex items-center justify-center shrink-0"><i class="fa-solid fa-users text-xl"></i></div>
+                                <div class="w-12 h-12 rounded-xl bg-blue-500/15 border border-blue-500/25 text-blue-400 flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-users text-xl"></i>
+                                </div>
                                 <div>
                                     <div class="text-[11px] text-slate-400">Utenti Totali</div>
                                     <div id="ua-kpi-total" class="text-2xl font-bold text-white leading-tight">0</div>
@@ -928,7 +987,9 @@
                             </div>
 
                             <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4 flex items-center gap-4">
-                                <div class="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-400 flex items-center justify-center shrink-0"><i class="fa-solid fa-user-check text-xl"></i></div>
+                                <div class="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-400 flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-user-check text-xl"></i>
+                                </div>
                                 <div>
                                     <div class="text-[11px] text-slate-400">Utenti Attivi</div>
                                     <div id="ua-kpi-active" class="text-2xl font-bold text-white leading-tight">0</div>
@@ -937,7 +998,9 @@
                             </div>
 
                             <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4 flex items-center gap-4">
-                                <div class="w-12 h-12 rounded-xl bg-indigo-500/15 border border-indigo-500/25 text-indigo-400 flex items-center justify-center shrink-0"><i class="fa-solid fa-shield-halved text-xl"></i></div>
+                                <div class="w-12 h-12 rounded-xl bg-indigo-500/15 border border-indigo-500/25 text-indigo-400 flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-shield-halved text-xl"></i>
+                                </div>
                                 <div class="min-w-0">
                                     <div class="text-[11px] text-slate-400">Ruoli Configurati</div>
                                     <div id="ua-kpi-roles" class="text-2xl font-bold text-white leading-tight">4</div>
@@ -946,13 +1009,17 @@
                             </div>
 
                             <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4 flex items-center gap-4">
-                                <div class="w-12 h-12 rounded-xl bg-sky-500/15 border border-sky-500/25 text-sky-400 flex items-center justify-center shrink-0"><i class="fa-solid fa-desktop text-xl"></i></div>
+                                <div class="w-12 h-12 rounded-xl bg-sky-500/15 border border-sky-500/25 text-sky-400 flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-desktop text-xl"></i>
+                                </div>
                                 <div class="flex-1 flex items-center justify-between gap-2">
                                     <div>
                                         <div class="text-[11px] text-slate-400">Sessioni Attive</div>
                                         <div id="ua-kpi-sessions" class="text-2xl font-bold text-white leading-tight">0</div>
                                     </div>
-                                    <button type="button" onclick="openSessionsTabForSelected()" class="bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] text-slate-200 text-xs px-3 py-1.5 rounded-lg shrink-0">Vedi sessioni</button>
+                                    <button type="button" onclick="openSessionsTabForSelected()" class="bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] text-slate-200 text-xs px-3 py-1.5 rounded-lg shrink-0">
+                                        Vedi sessioni
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -960,11 +1027,21 @@
                         <!-- Tab Utenti e Accessi + Nuovo Utente -->
                         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#2a2e3f]">
                             <div id="ua-main-tabs" class="flex gap-2 overflow-x-auto">
-                                <button type="button" data-uatab="Utenti" onclick="selectUsersMainTab('Utenti', this)" class="ua-main-tab px-4 py-2.5 text-xs font-medium text-blue-400 border-b-2 border-blue-500 whitespace-nowrap flex items-center gap-2"><i class="fa-solid fa-users"></i> Utenti</button>
-                                <button type="button" data-uatab="Ruoli" onclick="selectUsersMainTab('Ruoli', this)" class="ua-main-tab px-4 py-2.5 text-xs font-medium text-slate-400 hover:text-slate-200 border-b-2 border-transparent whitespace-nowrap flex items-center gap-2"><i class="fa-solid fa-shield-halved"></i> Ruoli</button>
-                                <button type="button" data-uatab="Permessi Modulari" onclick="selectUsersMainTab('Permessi Modulari', this)" class="ua-main-tab px-4 py-2.5 text-xs font-medium text-slate-400 hover:text-slate-200 border-b-2 border-transparent whitespace-nowrap flex items-center gap-2"><i class="fa-solid fa-sliders"></i> Permessi Modulari</button>
-                                <button type="button" data-uatab="Accessi e Log" onclick="selectUsersMainTab('Accessi e Log', this)" class="ua-main-tab px-4 py-2.5 text-xs font-medium text-slate-400 hover:text-slate-200 border-b-2 border-transparent whitespace-nowrap flex items-center gap-2"><i class="fa-solid fa-clock-rotate-left"></i> Accessi e Log</button>
-                                <button type="button" data-uatab="Inviti" onclick="selectUsersMainTab('Inviti', this)" class="ua-main-tab px-4 py-2.5 text-xs font-medium text-slate-400 hover:text-slate-200 border-b-2 border-transparent whitespace-nowrap flex items-center gap-2"><i class="fa-regular fa-envelope"></i> Inviti</button>
+                                <button type="button" data-uatab="Utenti" onclick="selectUsersMainTab('Utenti', this)" class="ua-main-tab px-4 py-2.5 text-xs font-medium text-blue-400 border-b-2 border-blue-500 whitespace-nowrap flex items-center gap-2">
+                                    <i class="fa-solid fa-users"></i> Utenti
+                                </button>
+                                <button type="button" data-uatab="Ruoli" onclick="selectUsersMainTab('Ruoli', this)" class="ua-main-tab px-4 py-2.5 text-xs font-medium text-slate-400 hover:text-slate-200 border-b-2 border-transparent whitespace-nowrap flex items-center gap-2">
+                                    <i class="fa-solid fa-shield-halved"></i> Ruoli
+                                </button>
+                                <button type="button" data-uatab="Permessi Modulari" onclick="selectUsersMainTab('Permessi Modulari', this)" class="ua-main-tab px-4 py-2.5 text-xs font-medium text-slate-400 hover:text-slate-200 border-b-2 border-transparent whitespace-nowrap flex items-center gap-2">
+                                    <i class="fa-solid fa-sliders"></i> Permessi Modulari
+                                </button>
+                                <button type="button" data-uatab="Accessi e Log" onclick="selectUsersMainTab('Accessi e Log', this)" class="ua-main-tab px-4 py-2.5 text-xs font-medium text-slate-400 hover:text-slate-200 border-b-2 border-transparent whitespace-nowrap flex items-center gap-2">
+                                    <i class="fa-solid fa-clock-rotate-left"></i> Accessi e Log
+                                </button>
+                                <button type="button" data-uatab="Inviti" onclick="selectUsersMainTab('Inviti', this)" class="ua-main-tab px-4 py-2.5 text-xs font-medium text-slate-400 hover:text-slate-200 border-b-2 border-transparent whitespace-nowrap flex items-center gap-2">
+                                    <i class="fa-regular fa-envelope"></i> Inviti
+                                </button>
                             </div>
                             <button type="button" onclick="openUserModal()" class="mb-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium px-3.5 py-2 rounded-lg flex items-center gap-2 shrink-0">
                                 <i class="fa-solid fa-user-plus text-xs"></i> Nuovo Utente
@@ -974,6 +1051,7 @@
                         <div id="ua-secondary-panel" class="hidden bg-[#181b26] border border-[#2a2e3f] rounded-xl p-5 space-y-4"></div>
 
                         <div id="ua-users-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                            <!-- Colonna sinistra: Ricerca + Tabella Utenti + Paginazione -->
                             <div class="lg:col-span-5 bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4 space-y-4">
                                 <div class="flex items-center gap-2">
                                     <div class="relative flex-1">
@@ -1028,6 +1106,7 @@
                                 </div>
                             </div>
 
+                            <!-- Colonna destra: Dettaglio Utente + Sub-tab -->
                             <div id="ua-detail-panel" class="lg:col-span-7 bg-[#181b26] border border-[#2a2e3f] rounded-xl p-5 space-y-5"></div>
                         </div>
                     </div>
@@ -1038,6 +1117,46 @@
                 <!-- ============================================================== -->
                 <!-- 6. IMPOSTAZIONI                                                -->
                 <!-- ============================================================== -->
+                <style>
+                    .set-switch {
+                        position: relative;
+                        display: inline-block;
+                        width: 38px;
+                        height: 20px;
+                        flex-shrink: 0;
+                    }
+                    .set-switch input {
+                        opacity: 0;
+                        width: 0;
+                        height: 0;
+                    }
+                    .set-slider {
+                        position: absolute;
+                        cursor: pointer;
+                        inset: 0;
+                        background-color: #334155;
+                        transition: .2s;
+                        border-radius: 999px;
+                    }
+                    .set-slider:before {
+                        position: absolute;
+                        content: "";
+                        height: 16px;
+                        width: 16px;
+                        left: 2px;
+                        bottom: 2px;
+                        background-color: #ffffff;
+                        transition: .2s;
+                        border-radius: 50%;
+                    }
+                    .set-switch input:checked + .set-slider {
+                        background-color: #2563eb;
+                    }
+                    .set-switch input:checked + .set-slider:before {
+                        transform: translateX(18px);
+                    }
+                </style>
+
                 <section id="vps-section-settings" class="space-y-6 scroll-mt-4">
                     <div id="view-settings" class="space-y-6">
                         <div class="border-b border-[#2a2e3f] pb-3">
@@ -1045,19 +1164,24 @@
                                 <i class="fa-solid fa-gear text-blue-400"></i> Impostazioni
                             </h2>
                             <p class="text-slate-400 text-xs mt-1">
-                                Configurazione generale di DNA Hub, integrazioni esterne, sicurezza, password e preferenze di sistema.
+                                Configura DNA Hub, integrazioni, sicurezza e preferenze di sistema.
                             </p>
                         </div>
 
+                        <!-- 5 KPI Card -->
                         <div id="settings-kpis" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4"></div>
 
+                        <!-- Tab Principali -->
                         <div class="flex flex-wrap items-center gap-2 border-b border-[#2a2e3f] pb-3" id="settings-main-tabs"></div>
 
+                        <!-- Contenuto Tab Attivo -->
                         <div id="settings-tab-content" class="space-y-6"></div>
 
+                        <!-- Barra Azioni Inferiore -->
                         <div class="flex items-center justify-end gap-3 rounded-xl border border-[#2a2e3f] bg-[#181b26] px-4 py-3">
-                            <button type="button" id="btn-settings-cancel" class="px-4 py-2 rounded-lg border border-[#2a2e3f] bg-[#1f2333] text-slate-200 hover:bg-[#2a2e3f] text-xs font-medium transition">
-                                Annulla
+                            <button type="button" id="btn-settings-cancel" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[#2a2e3f] bg-[#1f2333] text-slate-200 hover:bg-[#2a2e3f] text-xs font-medium transition">
+                                <i class="fa-solid fa-rotate-left text-[11px]"></i>
+                                <span>Annulla</span>
                             </button>
                             <button type="button" id="btn-settings-save" class="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition shadow-lg shadow-blue-600/20">
                                 <i class="fa-solid fa-floppy-disk"></i>
@@ -1068,7 +1192,7 @@
                 </section>
 
             </div>
-            <!-- FINE CONTENITORE UNICO VPS -->
+
         </div>
 
         <!-- ========================================== -->
@@ -1506,6 +1630,18 @@
     </main>
 
     <script>
+        function scrollPageToTop() {
+            window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+            document.documentElement.scrollTop = 0;
+            document.body.scrollTop = 0;
+
+            const mainScrollArea = document.getElementById('main-scroll-area') || document.querySelector('main > div.overflow-y-auto');
+            if (mainScrollArea) {
+                mainScrollArea.scrollTop = 0;
+                mainScrollArea.scrollLeft = 0;
+            }
+        }
+
         function renderMinimalTwoItemSidebar(activeSection = 'vps') {
             const dashActive = activeSection === 'dashboard';
             return `
@@ -1577,6 +1713,10 @@
                 if (typeof loadUsersAccessView === 'function') loadUsersAccessView();
                 if (typeof loadSettingsView === 'function') loadSettingsView();
             }
+
+            scrollPageToTop();
+            requestAnimationFrame(scrollPageToTop);
+            setTimeout(scrollPageToTop, 120);
         };
 
         function normalizeHeaderLayout() {
@@ -1610,9 +1750,20 @@
             }
         }
 
-        document.addEventListener('DOMContentLoaded', () => {
-            loadComponent('sidebar-container', 'sidebar.html');
-            loadComponent('header-container', 'header.html');
+        document.addEventListener('DOMContentLoaded', async () => {
+            scrollPageToTop();
+            await Promise.all([
+                loadComponent('sidebar-container', 'sidebar.html'),
+                loadComponent('header-container', 'header.html')
+            ]);
+            scrollPageToTop();
+            setTimeout(scrollPageToTop, 150);
+            setTimeout(scrollPageToTop, 400);
+        });
+
+        window.addEventListener('load', () => {
+            scrollPageToTop();
+            setTimeout(scrollPageToTop, 150);
         });
     </script>
 

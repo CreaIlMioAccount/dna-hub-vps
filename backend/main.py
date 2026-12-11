@@ -5,8 +5,10 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import uuid
 from datetime import datetime
+from typing import List, Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -107,10 +109,18 @@ def log_activity(action_type: str, title: str, status: str = "success") -> None:
 
 
 def safe_path(path: str, root: str = BASE_DIR) -> str:
-    """Risolve un percorso relativo all'interno di `root` bloccando eventuali path traversal (../)."""
-    clean_rel = path.lstrip("/\\") if path else ""
-    full_path = os.path.abspath(os.path.join(root, clean_rel))
+    """Risolve un percorso relativo o assoluto all'interno di `root` bloccando path traversal (../)."""
     root_abs = os.path.abspath(root)
+    raw = (path or "").strip()
+    if not raw:
+        return root_abs
+
+    if os.path.isabs(raw):
+        full_path = os.path.abspath(raw)
+    else:
+        clean_rel = raw.lstrip("/\\")
+        full_path = os.path.abspath(os.path.join(root_abs, clean_rel))
+
     if full_path != root_abs and not full_path.startswith(root_abs + os.sep):
         raise HTTPException(status_code=403, detail="Accesso negato.")
     return full_path
@@ -285,7 +295,7 @@ def create_item(req: CreateItemRequest):
     """Crea una nuova cartella o un nuovo file vuoto."""
     if not req.name or "/" in req.name or "\\" in req.name or req.name in (".", ".."):
         raise HTTPException(status_code=400, detail="Nome non valido.")
-    target_path = safe_path(os.path.join(req.path, req.name))
+    target_path = safe_path(os.path.join(req.path or "", req.name))
     try:
         if req.is_dir:
             os.makedirs(target_path, exist_ok=True)
@@ -308,7 +318,7 @@ def delete_item(req: DeleteItemRequest):
     """Elimina un file o una cartella (impedendo la cancellazione di BASE_DIR)."""
     if not req.name or req.name in (".", ".."):
         raise HTTPException(status_code=400, detail="Nome non valido.")
-    target_path = safe_path(os.path.join(req.path, req.name))
+    target_path = safe_path(os.path.join(req.path or "", req.name))
     if os.path.abspath(target_path) == os.path.abspath(BASE_DIR):
         raise HTTPException(status_code=403, detail="Impossibile eliminare la directory radice.")
     try:
@@ -333,7 +343,7 @@ async def upload_file(file: UploadFile = File(...), path: str = Form("")):
         os.makedirs(target_dir, exist_ok=True)
         raw_name = os.path.basename(file.filename or "upload.bin")
         safe_filename = re.sub(r"[^a-zA-Z0-9._-]", "_", raw_name) or "upload.bin"
-        file_location = safe_path(os.path.join(path, safe_filename))
+        file_location = safe_path(os.path.join(target_dir, safe_filename))
         with open(file_location, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
         return {"status": "success", "message": f"File '{safe_filename}' caricato."}
@@ -363,8 +373,9 @@ def rename_item(req: RenameItemRequest):
     """Rinomina un file o una cartella."""
     if not req.old_name or not req.new_name or "/" in req.new_name or "\\" in req.new_name:
         raise HTTPException(status_code=400, detail="Nome non valido.")
-    old_path = safe_path(os.path.join(req.path, req.old_name))
-    new_path = safe_path(os.path.join(req.path, req.new_name))
+    base_dir = safe_path(req.path)
+    old_path = safe_path(os.path.join(base_dir, req.old_name))
+    new_path = safe_path(os.path.join(base_dir, req.new_name))
     try:
         os.rename(old_path, new_path)
         return {"status": "success", "message": "Elemento rinominato."}
@@ -481,10 +492,10 @@ def get_projects_stats():
 
 class NewProjectRequest(BaseModel):
     name: str
-    client: str
-    domain: str
-    path: str
-    stack: list[str]
+    client: str = ""
+    domain: str = ""
+    path: str = ""
+    stack: List[str] = []
     notes: str = ""
     status: str = "In Sviluppo"
 
@@ -498,9 +509,10 @@ def create_project(req: NewProjectRequest):
     if any(p["id"] == project_id for p in projects):
         raise HTTPException(status_code=400, detail="Esiste già un progetto con questo nome.")
 
-    project_path = (req.path or "").strip()
-    if project_path:
-        validated_path = safe_path(project_path, root=BASE_DIR)
+    raw_path = (req.path or "").strip()
+    project_path = ""
+    if raw_path:
+        validated_path = safe_path(raw_path, root=BASE_DIR)
         try:
             os.makedirs(validated_path, exist_ok=True)
             project_path = validated_path
@@ -510,8 +522,8 @@ def create_project(req: NewProjectRequest):
     new_project = {
         "id": project_id,
         "name": req.name.strip(),
-        "client": req.client.strip(),
-        "domain": req.domain.strip(),
+        "client": (req.client or "").strip(),
+        "domain": (req.domain or "").strip(),
         "status": req.status,
         "stack": req.stack,
         "path": project_path,
@@ -536,7 +548,8 @@ def create_project(req: NewProjectRequest):
     log_activity("create", f"Nuovo progetto creato – {new_project['name']}", "info")
     return {
         "status": "success",
-        "message": f"Progetto '{new_project['name']}' creato con successo! Cartella: {project_path}",
+        "message": f"Progetto '{new_project['name']}' creato con successo! Cartella: {project_path or BASE_DIR}",
+        "project": new_project,
     }
 
 
@@ -579,12 +592,12 @@ def delete_project(req: DeleteProjectRequest):
 class UpdateProjectRequest(BaseModel):
     project_id: str
     name: str
-    client: str
-    domain: str
-    path: str
-    stack: list[str]
-    notes: str = ""
-    status: str
+    client: Optional[str] = ""
+    domain: Optional[str] = ""
+    path: Optional[str] = ""
+    stack: List[str] = []
+    notes: Optional[str] = ""
+    status: str = "In Sviluppo"
 
 
 @app.post("/api/projects/update")
@@ -592,24 +605,35 @@ def update_project(req: UpdateProjectRequest):
     """Aggiorna i metadati di un progetto esistente."""
     projects = load_projects()
     project_found = False
+    updated_item = None
+
     for p in projects:
         if p["id"] == req.project_id:
-            p["name"] = req.name.strip()
-            p["client"] = req.client.strip()
-            p["domain"] = req.domain.strip()
-            p["path"] = req.path.strip()
+            clean_name = req.name.strip()
+            clean_path = (req.path or "").strip()
+            if clean_path:
+                clean_path = safe_path(clean_path, root=BASE_DIR)
+            p["name"] = clean_name
+            p["client"] = (req.client or "").strip()
+            p["domain"] = (req.domain or "").strip()
+            p["path"] = clean_path
             p["stack"] = req.stack
-            p["notes"] = req.notes
+            p["notes"] = req.notes or ""
             p["status"] = req.status
             project_found = True
+            updated_item = p
             break
 
     if not project_found:
         raise HTTPException(status_code=404, detail="Progetto non trovato.")
 
     save_projects(projects)
-    log_activity("update", f"Progetto aggiornato – {req.name.strip()}", "info")
-    return {"status": "success", "message": f"Progetto '{req.name.strip()}' aggiornato con successo!"}
+    log_activity("update", f"Progetto aggiornato – {updated_item['name']}", "info")
+    return {
+        "status": "success",
+        "message": f"Progetto '{updated_item['name']}' aggiornato con successo!",
+        "project": updated_item,
+    }
 
 
 # --- AZIONI RAPIDE PROGETTI ---
@@ -680,7 +704,7 @@ def backup_project(req: ProjectActionRequest):
 
 class DocsRequest(BaseModel):
     project_id: str
-    content: str | None = None
+    content: Optional[str] = None
 
 
 def get_project_doc_path(project: dict) -> str:
@@ -1299,7 +1323,7 @@ def save_knowledge_items(items: list) -> None:
 
 
 class KnowledgeItemPayload(BaseModel):
-    id: str | None = None
+    id: Optional[str] = None
     title: str
     summary: str = ""
     content: str = ""
@@ -1309,7 +1333,7 @@ class KnowledgeItemPayload(BaseModel):
     project: str = "Generale"
     status: str = "Pubblicato"
     author: str = "Andrea"
-    tags: list[str] = []
+    tags: List[str] = []
     starred: bool = False
     notes: str = ""
     version_note: str = ""
@@ -1559,7 +1583,7 @@ async def upload_knowledge_attachment(item_id: str = Form(...), file: UploadFile
     safe_item_id = re.sub(r"[^a-zA-Z0-9_-]", "", item_id)
     item_dir = safe_path(safe_item_id, root=KNOWLEDGE_ATTACHMENTS_DIR)
     os.makedirs(item_dir, exist_ok=True)
-    disk_path = safe_path(os.path.join(safe_item_id, safe_name), root=KNOWLEDGE_ATTACHMENTS_DIR)
+    disk_path = safe_path(os.path.join(item_dir, safe_name), root=KNOWLEDGE_ATTACHMENTS_DIR)
 
     with open(disk_path, "wb") as f:
         shutil.copyfileobj(file.file, f)
@@ -1831,13 +1855,13 @@ class CreateUserRequest(BaseModel):
 
 class UpdateUserRequest(BaseModel):
     id: str
-    name: str | None = None
-    email: str | None = None
-    role: str | None = None
-    status: str | None = None
-    phone: str | None = None
-    department: str | None = None
-    notes: str | None = None
+    name: Optional[str] = None
+    email: Optional[str] = None
+    role: Optional[str] = None
+    status: Optional[str] = None
+    phone: Optional[str] = None
+    department: Optional[str] = None
+    notes: Optional[str] = None
     apply_role_template: bool = False
 
 
@@ -2206,16 +2230,16 @@ def save_settings_store(cfg: dict) -> None:
 
 
 class SaveSettingsRequest(BaseModel):
-    profile: dict | None = None
-    appearance: dict | None = None
-    preferences: dict | None = None
-    company: dict | None = None
-    locale: dict | None = None
-    quick: dict | None = None
-    security: dict | None = None
-    notifications: dict | None = None
-    maintenance: dict | None = None
-    integrations: list[dict] | None = None
+    profile: Optional[dict] = None
+    appearance: Optional[dict] = None
+    preferences: Optional[dict] = None
+    company: Optional[dict] = None
+    locale: Optional[dict] = None
+    quick: Optional[dict] = None
+    security: Optional[dict] = None
+    notifications: Optional[dict] = None
+    maintenance: Optional[dict] = None
+    integrations: Optional[List[dict]] = None
 
 
 class ChangePasswordRequest(BaseModel):
@@ -2226,8 +2250,8 @@ class ChangePasswordRequest(BaseModel):
 class UpdateIntegrationRequest(BaseModel):
     id: str
     connected: bool
-    api_key: str | None = None
-    endpoint: str | None = None
+    api_key: Optional[str] = None
+    endpoint: Optional[str] = None
 
 
 @app.get("/api/settings")
@@ -2258,7 +2282,7 @@ def get_settings():
             "base_dir": BASE_DIR,
             "backend_dir": BACKEND_DIR,
             "api_port": 8000,
-            "python_version": os.sys.version.split()[0],
+            "python_version": sys.version.split()[0],
         },
     }
 
@@ -2564,16 +2588,16 @@ def get_vps_settings():
 
 
 class VpsSettingsRequest(BaseModel):
-    hostname: str | None = None
-    ip_address: str | None = None
-    provider: str | None = None
-    os_version: str | None = None
-    ssh_port: int | None = None
-    auto_updates: bool | None = None
-    firewall_enabled: bool | None = None
-    fail2ban_enabled: bool | None = None
-    swap_size_mb: int | None = None
-    timezone: str | None = None
+    hostname: Optional[str] = None
+    ip_address: Optional[str] = None
+    provider: Optional[str] = None
+    os_version: Optional[str] = None
+    ssh_port: Optional[int] = None
+    auto_updates: Optional[bool] = None
+    firewall_enabled: Optional[bool] = None
+    fail2ban_enabled: Optional[bool] = None
+    swap_size_mb: Optional[int] = None
+    timezone: Optional[str] = None
 
 
 @app.post("/api/vps/settings")
@@ -2615,3 +2639,4 @@ async def check_auth(request: Request):
     if auth_header == "Bearer logged_in_secret_token":
         return {"authenticated": True}
     return {"authenticated": False}
+    

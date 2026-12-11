@@ -91,38 +91,36 @@ function updateRealtimeResourceWidgets(stats) {
 }
 
 // --- LOGICA TERMINALE ---
-document.addEventListener('DOMContentLoaded', () => {
+function initTerminalHandler() {
     const input = document.getElementById('terminal-input');
     const output = document.getElementById('terminal-output');
+    if (!input || !output || input.dataset.terminalBound) return;
+    input.dataset.terminalBound = '1';
 
-    if (input && output) {
-        input.addEventListener('keydown', async (e) => {
-            if (e.key === 'Enter') {
-                const command = input.value.trim();
-                if (!command) return;
+    input.addEventListener('keydown', async (e) => {
+        if (e.key === 'Enter') {
+            const command = input.value.trim();
+            if (!command) return;
 
-                output.innerHTML += `<div class="mt-2"><span class="text-green-400">root@vps:~#</span> <span class="text-white">${escapeHtml(command)}</span></div>`;
-                input.value = '';
-                output.scrollTop = output.scrollHeight;
+            output.innerHTML += `<div class="mt-2"><span class="text-green-400">root@vps:~#</span> <span class="text-white">${escapeHtml(command)}</span></div>`;
+            input.value = '';
+            output.scrollTop = output.scrollHeight;
 
-                try {
-                    const response = await apiFetch('/api/terminal', {
-                        method: 'POST',
-                        body: JSON.stringify({ command })
-                    });
-                    const data = await response.json();
-
-                    if (data.output) {
-                        output.innerHTML += `<div class="text-slate-400 whitespace-pre-wrap">${escapeHtml(data.output)}</div>`;
-                    }
-                } catch (error) {
-                    output.innerHTML += `<div class="text-red-400">Errore di connessione con il backend Python.</div>`;
-                }
-                output.scrollTop = output.scrollHeight;
+            try {
+                const response = await apiFetch('/api/terminal', {
+                    method: 'POST',
+                    body: JSON.stringify({ command })
+                });
+                const data = await response.json();
+                const textOut = data.output || data.detail || '(Nessun output)';
+                output.innerHTML += `<div class="text-slate-400 whitespace-pre-wrap">${escapeHtml(textOut)}</div>`;
+            } catch (error) {
+                output.innerHTML += `<div class="text-red-400">Errore di connessione con il backend Python.</div>`;
             }
-        });
-    }
-});
+            output.scrollTop = output.scrollHeight;
+        }
+    });
+}
 
 function getStatusBadgeClass(status) {
     if (status === 'Online') return 'bg-green-500/15 text-green-400';
@@ -323,22 +321,20 @@ async function handleNavClick(target, el = null) {
 
 // --- INIZIALIZZAZIONE COMPLETA DELLA PAGINA UNICA VPS ---
 async function initAllStackedSections() {
+    initSavedTheme();
+    initTerminalHandler();
+    bindProjectForms();
+
     setHeaderInfo(
         'VPS',
         'Ambiente unificato: Progetti, VPS Manager, Servizi, DNA Knowledge, Utenti e Accessi e Impostazioni.',
         'fa-solid fa-server'
     );
 
-    // Binding filtri Progetti
     document.getElementById('projects-filter-status')?.addEventListener('change', renderFilteredProjects);
     document.getElementById('projects-filter-client')?.addEventListener('change', renderFilteredProjects);
     document.getElementById('projects-search-input')?.addEventListener('input', renderFilteredProjects);
 
-    // Binding pulsanti finali Impostazioni
-    document.getElementById('btn-settings-save')?.addEventListener('click', saveActiveSettingsTab);
-    document.getElementById('btn-settings-cancel')?.addEventListener('click', () => loadSettingsView());
-
-    // Caricamento parallelo di tutti i 6 blocchi impilati
     await Promise.allSettled([
         (async () => {
             await loadProjects();
@@ -354,7 +350,6 @@ async function initAllStackedSections() {
         loadSettingsView()
     ]);
 
-    // Se presente un hash nell'URL, scorri al blocco corrispondente
     if (window.location.hash) {
         const targetEl = document.querySelector(window.location.hash);
         if (targetEl) {
@@ -716,15 +711,18 @@ function showProjectDetail(project) {
             <p class="text-[11px] text-slate-400 italic bg-[#0f111a] p-2 rounded">"${escapeHtml(project.notes || 'Nessuna nota inserita.')}"</p>
         </div>
 
-        <div class="mt-4 pt-4 border-t border-[#2a2e3f] flex gap-2">
-            <button type="button" onclick="triggerProjectAction('${escapeJsArg(project.id)}', 'deploy')" class="flex-1 bg-blue-500/20 hover:bg-blue-500/30 text-blue-400 text-xs py-2 rounded-lg transition-colors">
+        <div class="mt-4 pt-4 border-t border-[#2a2e3f] grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button type="button" onclick="triggerProjectAction('${escapeJsArg(project.id)}', 'deploy')" class="bg-blue-500/20 hover:bg-blue-500/30 text-blue-400 text-xs py-2 rounded-lg transition-colors">
                 Deploy
             </button>
-            <button type="button" onclick="triggerProjectAction('${escapeJsArg(project.id)}', 'backup')" class="flex-1 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 text-xs py-2 rounded-lg transition-colors">
+            <button type="button" onclick="triggerProjectAction('${escapeJsArg(project.id)}', 'backup')" class="bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 text-xs py-2 rounded-lg transition-colors">
                 Backup
             </button>
-            <button type="button" onclick="showDocumentation('${escapeJsArg(project.id)}')" class="flex-1 bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 text-xs py-2 rounded-lg transition-colors">
+            <button type="button" onclick="showDocumentation('${escapeJsArg(project.id)}')" class="bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 text-xs py-2 rounded-lg transition-colors">
                 Docs
+            </button>
+            <button type="button" onclick="openEditProjectModal('${escapeJsArg(project.id)}')" class="bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs py-2 rounded-lg transition-colors">
+                Modifica
             </button>
         </div>
     `;
@@ -779,9 +777,10 @@ function closeEditProjectModal() {
     document.getElementById('edit-project-modal')?.classList.add('hidden');
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+function bindProjectForms() {
     const form = document.getElementById('new-project-form');
-    if (form) {
+    if (form && !form.dataset.bound) {
+        form.dataset.bound = '1';
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
 
@@ -821,7 +820,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const editForm = document.getElementById('edit-project-form');
-    if (editForm) {
+    if (editForm && !editForm.dataset.bound) {
+        editForm.dataset.bound = '1';
         editForm.addEventListener('submit', async (e) => {
             e.preventDefault();
 
@@ -860,7 +860,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
-});
+}
 
 // --- ELIMINA PROGETTO ---
 async function deleteProject(projectId, projectName) {
@@ -994,7 +994,7 @@ const DEFAULT_SERVICES_VIEW = [
         config: '/etc/nginx/nginx.conf',
         cpu: 2,
         ram_mb: 74,
-        ram_max_mb: 256,
+        ram_max_mb: 512,
         connections: 24,
         badge_bg: 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30',
         icon: 'fa-solid fa-n'
@@ -1048,7 +1048,7 @@ const DEFAULT_SERVICES_VIEW = [
         config: '/etc/redis/redis.conf',
         cpu: 1,
         ram_mb: 48,
-        ram_max_mb: 256,
+        ram_max_mb: 512,
         connections: 9,
         badge_bg: 'bg-red-500/15 text-red-400 border border-red-500/30',
         icon: 'fa-solid fa-layer-group'
@@ -1066,7 +1066,7 @@ const DEFAULT_SERVICES_VIEW = [
         config: '/root/.pm2/dump.pm2',
         cpu: 1,
         ram_mb: 64,
-        ram_max_mb: 256,
+        ram_max_mb: 512,
         connections: 6,
         badge_bg: 'bg-purple-500/15 text-purple-400 border border-purple-500/30',
         icon: 'fa-solid fa-microchip'
@@ -1084,7 +1084,7 @@ const DEFAULT_SERVICES_VIEW = [
         config: '/etc/letsencrypt/renewal',
         cpu: 1,
         ram_mb: 32,
-        ram_max_mb: 256,
+        ram_max_mb: 512,
         connections: 4,
         badge_bg: 'bg-slate-500/20 text-slate-200 border border-slate-500/30',
         icon: 'fa-solid fa-lock'
@@ -1607,7 +1607,7 @@ async function submitNewService(event) {
         config: payload.config || `/etc/${payload.service_name}/${payload.service_name}.conf`,
         cpu: 1,
         ram_mb: 36,
-        ram_max_mb: 256,
+        ram_max_mb: 512,
         connections: 2,
         badge_bg: 'bg-blue-500/20 text-blue-400 border border-blue-500/30',
         icon: 'fa-solid fa-server'
@@ -2500,6 +2500,32 @@ const UA_PREDEFINED_ICONS = {
     'Cliente': { icon: 'fa-solid fa-user-tie', cls: 'bg-amber-500/20 text-amber-300 border-amber-500/30' }
 };
 
+const UA_DEFAULT_MODULES = [
+    { key: 'dashboard', label: 'Dashboard', icon: 'fa-solid fa-house' },
+    { key: 'projects', label: 'Progetti', icon: 'fa-solid fa-folder-tree' },
+    { key: 'vps', label: 'VPS Manager', icon: 'fa-solid fa-server' },
+    { key: 'services', label: 'Servizi', icon: 'fa-solid fa-gears' },
+    { key: 'knowledge', label: 'DNA Knowledge', icon: 'fa-solid fa-brain' },
+    { key: 'users', label: 'Utenti e Accessi', icon: 'fa-solid fa-users-gear' },
+    { key: 'settings', label: 'Impostazioni', icon: 'fa-solid fa-gear' }
+];
+
+function getUaModulesList() {
+    return (Array.isArray(uaModules) && uaModules.length) ? uaModules : UA_DEFAULT_MODULES;
+}
+
+function getRoleAccessDescription(role) {
+    const found = (uaRoles || []).find(r => r.name === role);
+    if (found && found.description) return found.description;
+    const fallback = {
+        'Super Admin': 'Accesso completo a tutti i moduli e funzionalità di DNA Hub.',
+        'Admin': 'Gestisce progetti, VPS, servizi e knowledge.',
+        'Collaboratore': 'Lavora sui progetti assegnati con permessi limitati.',
+        'Cliente': 'Accesso ai propri progetti e alla documentazione condivisa.'
+    };
+    return fallback[role] || 'Accesso configurato in base al ruolo selezionato.';
+}
+
 function getUserInitials(name) {
     const parts = (name || '').trim().split(/\s+/).filter(Boolean);
     if (!parts.length) return 'U';
@@ -2807,93 +2833,266 @@ function renderUserAccessDetail(user) {
     const roleBadge = UA_ROLE_BADGE_MAP[user.role] || 'bg-slate-500/20 text-slate-300 border border-slate-500/30';
     const isActive = user.status === 'Attivo';
     const sessions = Array.isArray(user.sessions) ? user.sessions : [];
+    const modulesList = getUaModulesList();
+
+    const subtabsConfig = [
+        { id: 'Permessi Modulari', icon: 'fa-solid fa-sliders' },
+        { id: 'Dettagli', icon: 'fa-regular fa-user' },
+        { id: 'Sessioni Attive', icon: 'fa-solid fa-desktop' },
+        { id: 'Log Attività', icon: 'fa-solid fa-clock-rotate-left' }
+    ];
+
+    const subtabsHtml = subtabsConfig.map(st => {
+        const active = uaDetailTab === st.id;
+        return `
+            <button type="button" onclick="setUaDetailSubtab('${st.id}')"
+                class="px-3.5 py-2.5 text-xs font-medium border-b-2 flex items-center gap-2 whitespace-nowrap transition-colors ${active ? 'text-blue-400 border-blue-500' : 'text-slate-400 hover:text-slate-200 border-transparent'}">
+                <i class="${st.icon}"></i> ${st.id}
+            </button>
+        `;
+    }).join('');
+
+    let tabContentHtml = '';
+
+    if (uaDetailTab === 'Permessi Modulari') {
+        const rowsHtml = modulesList.map(mod => {
+            const perms = (user.permissions && user.permissions[mod.key]) || {
+                view: false, create: false, edit: false, delete: false
+            };
+            const mkSwitch = (actionKey, checked) => `
+                <label class="ua-switch" title="${actionKey}">
+                    <input type="checkbox" ${checked ? 'checked' : ''}
+                        onchange="toggleUserModulePermission('${escapeJsArg(user.id)}', '${escapeJsArg(mod.key)}', '${actionKey}', this.checked)">
+                    <span class="ua-slider"></span>
+                </label>
+            `;
+            return `
+                <tr class="border-b border-[#2a2e3f]/50 last:border-b-0 hover:bg-white/[0.02]">
+                    <td class="py-3 px-3 text-slate-200 font-medium">
+                        <span class="flex items-center gap-2.5">
+                            <i class="${escapeHtml(mod.icon || 'fa-solid fa-cube')} text-slate-400 w-4 text-center"></i>
+                            <span>${escapeHtml(mod.label)}</span>
+                        </span>
+                    </td>
+                    <td class="py-3 px-2 text-center">${mkSwitch('view', Boolean(perms.view))}</td>
+                    <td class="py-3 px-2 text-center">${mkSwitch('create', Boolean(perms.create))}</td>
+                    <td class="py-3 px-2 text-center">${mkSwitch('edit', Boolean(perms.edit))}</td>
+                    <td class="py-3 px-2 text-center">${mkSwitch('delete', Boolean(perms.delete))}</td>
+                </tr>
+            `;
+        }).join('');
+
+        const predefinedRolesHtml = [
+            { name: 'Super Admin', desc: 'Accesso totale al sistema.', icon: 'fa-solid fa-crown', cls: 'bg-purple-500/20 text-purple-300 border-purple-500/30' },
+            { name: 'Admin', desc: 'Gestisce progetti, VPS, servizi e knowledge.', icon: 'fa-solid fa-shield-halved', cls: 'bg-blue-500/20 text-blue-300 border-blue-500/30' },
+            { name: 'Collaboratore', desc: 'Lavora sui progetti con permessi limitati.', icon: 'fa-solid fa-user-group', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' },
+            { name: 'Cliente', desc: 'Accesso ai propri progetti e documentazione.', icon: 'fa-solid fa-user-tie', cls: 'bg-amber-500/20 text-amber-300 border-amber-500/30' }
+        ].map(r => `
+            <div onclick="changeUserRoleInline('${escapeJsArg(user.id)}', '${escapeJsArg(r.name)}')"
+                class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-white/[0.03] cursor-pointer transition-colors">
+                <div class="w-7 h-7 rounded-md border flex items-center justify-center shrink-0 mt-0.5 ${r.cls}">
+                    <i class="${r.icon} text-xs"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="text-xs font-semibold text-white">${escapeHtml(r.name)}</div>
+                    <div class="text-[11px] text-slate-400 leading-snug">${escapeHtml(r.desc)}</div>
+                </div>
+            </div>
+        `).join('');
+
+        tabContentHtml = `
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+                <div class="xl:col-span-8 bg-[#141722]/70 border border-[#2a2e3f]/70 rounded-xl p-3.5">
+                    <div class="flex items-center gap-2 text-xs font-semibold text-white mb-3">
+                        <i class="fa-solid fa-layer-group text-blue-400"></i>
+                        <span>Permessi per Modulo</span>
+                        <i class="fa-solid fa-circle-info text-slate-500 text-[11px]" title="Attiva o disattiva Visualizza, Crea, Modifica ed Elimina per ogni modulo"></i>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs">
+                            <thead>
+                                <tr class="text-[11px] text-slate-400 border-b border-[#2a2e3f]">
+                                    <th class="pb-2.5 px-3 text-left font-medium">Modulo</th>
+                                    <th class="pb-2.5 px-2 text-center font-medium">Visualizza</th>
+                                    <th class="pb-2.5 px-2 text-center font-medium">Crea</th>
+                                    <th class="pb-2.5 px-2 text-center font-medium">Modifica</th>
+                                    <th class="pb-2.5 px-2 text-center font-medium">Elimina</th>
+                                </tr>
+                            </thead>
+                            <tbody>${rowsHtml}</tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="xl:col-span-4 space-y-4">
+                    <div class="bg-[#141722]/70 border border-[#2a2e3f]/70 rounded-xl p-3.5 space-y-3">
+                        <div class="text-xs font-semibold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-crown text-amber-400"></i> Ruolo e Accesso
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">Ruolo attuale</label>
+                            <select onchange="changeUserRoleInline('${escapeJsArg(user.id)}', this.value)"
+                                class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-blue-500">
+                                ${['Super Admin', 'Admin', 'Collaboratore', 'Cliente'].map(rk =>
+                                    `<option value="${rk}" ${user.role === rk ? 'selected' : ''}>${rk}</option>`
+                                ).join('')}
+                            </select>
+                        </div>
+                        <div class="bg-blue-500/10 border border-blue-500/25 rounded-lg p-2.5 flex items-start gap-2 text-[11px] text-blue-200">
+                            <i class="fa-solid fa-circle-info text-blue-400 mt-0.5 shrink-0"></i>
+                            <span>${escapeHtml(getRoleAccessDescription(user.role))}</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-[#141722]/70 border border-[#2a2e3f]/70 rounded-xl p-3.5 space-y-2">
+                        <div class="text-xs font-semibold text-white flex items-center gap-2 mb-1">
+                            <i class="fa-solid fa-shield-halved text-slate-400"></i> Ruoli Predefiniti
+                        </div>
+                        ${predefinedRolesHtml}
+                    </div>
+                </div>
+            </div>
+        `;
+    } else if (uaDetailTab === 'Dettagli') {
+        tabContentHtml = `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div class="bg-[#141722]/70 border border-[#2a2e3f] rounded-lg p-3">
+                    <div class="text-slate-400 text-[11px] mb-1">Reparto / Progetto</div>
+                    <div class="text-slate-200 font-medium">${escapeHtml(user.department || '—')}</div>
+                </div>
+                <div class="bg-[#141722]/70 border border-[#2a2e3f] rounded-lg p-3">
+                    <div class="text-slate-400 text-[11px] mb-1">Telefono</div>
+                    <div class="text-slate-200 font-medium">${escapeHtml(user.phone || '—')}</div>
+                </div>
+                <div class="bg-[#141722]/70 border border-[#2a2e3f] rounded-lg p-3">
+                    <div class="text-slate-400 text-[11px] mb-1">Ultimo accesso</div>
+                    <div class="text-slate-200 font-medium">${escapeHtml(user.last_access || 'Mai')}</div>
+                </div>
+                <div class="bg-[#141722]/70 border border-[#2a2e3f] rounded-lg p-3">
+                    <div class="text-slate-400 text-[11px] mb-1">Note</div>
+                    <div class="text-slate-200 font-medium">${escapeHtml(user.notes || '—')}</div>
+                </div>
+            </div>
+        `;
+    } else if (uaDetailTab === 'Sessioni Attive') {
+        tabContentHtml = `
+            <div class="space-y-2">
+                ${sessions.length ? sessions.map(s => `
+                    <div class="bg-[#141722]/70 border border-[#2a2e3f] rounded-lg p-3 flex items-center justify-between gap-2 text-xs">
+                        <div class="min-w-0">
+                            <div class="text-slate-200 font-medium truncate">${escapeHtml(s.device || '-')}</div>
+                            <div class="text-[11px] text-slate-400">${escapeHtml(s.ip || '')} • ${escapeHtml(s.location || '')} • ${escapeHtml(s.last_active || '')}</div>
+                        </div>
+                        <button type="button" onclick="revokeSession('${escapeJsArg(user.id)}', '${escapeJsArg(s.id)}')"
+                            class="text-xs text-red-400 hover:underline shrink-0">Revoca</button>
+                    </div>
+                `).join('') : '<div class="text-slate-500 text-xs py-4">Nessuna sessione attiva per questo utente.</div>'}
+            </div>
+        `;
+    } else {
+        const userLogs = (uaAccessLogs || []).filter(l =>
+            !l.user || l.user.toLowerCase().includes((user.name || '').toLowerCase())
+        );
+        const listToShow = userLogs.length ? userLogs : (uaAccessLogs || []).slice(0, 6);
+        tabContentHtml = `
+            <div class="divide-y divide-[#2a2e3f]/60 text-xs bg-[#141722]/70 border border-[#2a2e3f] rounded-xl px-4">
+                ${listToShow.length ? listToShow.map(l => `
+                    <div class="py-2.5 flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <span class="font-semibold text-white">${escapeHtml(l.user || user.name)}</span>
+                            <span class="text-slate-300 ml-2">${escapeHtml(l.event || '')}</span>
+                        </div>
+                        <span class="text-[11px] text-slate-400 shrink-0">${escapeHtml(l.time || '')}</span>
+                    </div>
+                `).join('') : '<div class="py-4 text-slate-500">Nessuna attività registrata.</div>'}
+            </div>
+        `;
+    }
 
     panel.innerHTML = `
-        <div class="flex items-start justify-between gap-3 pb-4 border-b border-[#2a2e3f]">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-3">
             <div class="flex items-center gap-3 min-w-0">
                 <div class="w-12 h-12 rounded-full flex items-center justify-center text-sm font-bold shrink-0 ${getUserAvatarClass(user.role)}">
                     ${escapeHtml(getUserInitials(user.name))}
                 </div>
                 <div class="min-w-0">
                     <h3 class="text-base font-bold text-white truncate">${escapeHtml(user.name)}</h3>
-                    <p class="text-[11px] text-slate-400 truncate">${escapeHtml(user.email)}</p>
-                    <div class="flex items-center gap-2 mt-1.5">
-                        <span class="${roleBadge} text-[10px] px-2 py-0.5 rounded-md font-medium">${escapeHtml(user.role)}</span>
-                        <span class="text-[10px] flex items-center gap-1 ${isActive ? 'text-emerald-400' : 'text-amber-400'}">
+                    <p class="text-xs text-slate-400 truncate">${escapeHtml(user.email)}</p>
+                    <div class="flex flex-wrap items-center gap-2 mt-1.5 text-[11px]">
+                        <span class="${roleBadge} px-2.5 py-0.5 rounded-md font-medium">${escapeHtml(user.role)}</span>
+                        <span class="flex items-center gap-1 ${isActive ? 'text-emerald-400' : 'text-amber-400'}">
                             <span class="w-1.5 h-1.5 rounded-full ${isActive ? 'bg-emerald-400' : 'bg-amber-400'}"></span>
                             ${escapeHtml(user.status)}
+                        </span>
+                        <span class="text-slate-400 flex items-center gap-1">
+                            <i class="fa-regular fa-clock text-[10px]"></i> Ultimo accesso: ${escapeHtml(user.last_access || 'Oggi')}
                         </span>
                     </div>
                 </div>
             </div>
-            <div class="flex gap-1 shrink-0">
-                <button type="button" onclick="openUserModal('${escapeJsArg(user.id)}')" title="Modifica utente"
-                    class="w-8 h-8 rounded-lg bg-[#1f2333] hover:bg-blue-500/20 text-slate-300 hover:text-blue-400 flex items-center justify-center">
-                    <i class="fa-solid fa-pen text-xs"></i>
+
+            <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="openUserModal('${escapeJsArg(user.id)}')"
+                    class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium px-3.5 py-2 rounded-lg flex items-center gap-2">
+                    <i class="fa-solid fa-pen text-xs"></i> Modifica Utente
                 </button>
-                <button type="button" onclick="deleteAccessUser('${escapeJsArg(user.id)}', '${escapeJsArg(user.name)}')" title="Elimina utente"
-                    class="w-8 h-8 rounded-lg bg-[#1f2333] hover:bg-red-500/20 text-slate-300 hover:text-red-400 flex items-center justify-center">
-                    <i class="fa-solid fa-trash text-xs"></i>
+                <button type="button" onclick="toggleSuspendAccessUser('${escapeJsArg(user.id)}')" title="Sospendi / Riattiva"
+                    class="w-8 h-8 rounded-lg bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] text-slate-300 flex items-center justify-center">
+                    <i class="fa-solid fa-ellipsis-vertical text-xs"></i>
                 </button>
             </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-4">
-            <div class="bg-[#0f111a] border border-[#2a2e3f] rounded-lg p-3">
-                <div class="text-slate-400 text-[11px] mb-1">Reparto / Progetto</div>
-                <div class="text-slate-200 font-medium">${escapeHtml(user.department || '—')}</div>
-            </div>
-            <div class="bg-[#0f111a] border border-[#2a2e3f] rounded-lg p-3">
-                <div class="text-slate-400 text-[11px] mb-1">Telefono</div>
-                <div class="text-slate-200 font-medium">${escapeHtml(user.phone || '—')}</div>
-            </div>
-            <div class="bg-[#0f111a] border border-[#2a2e3f] rounded-lg p-3">
-                <div class="text-slate-400 text-[11px] mb-1">Ultimo accesso</div>
-                <div class="text-slate-200 font-medium">${escapeHtml(user.last_access || 'Mai')}</div>
-            </div>
-            <div class="bg-[#0f111a] border border-[#2a2e3f] rounded-lg p-3">
-                <div class="text-slate-400 text-[11px] mb-1">Note</div>
-                <div class="text-slate-200 font-medium truncate">${escapeHtml(user.notes || '—')}</div>
-            </div>
+        <div class="flex gap-1 border-b border-[#2a2e3f] overflow-x-auto">
+            ${subtabsHtml}
         </div>
 
-        <div class="pt-4">
-            <h4 class="text-xs font-semibold text-white mb-2 flex items-center gap-2">
-                <i class="fa-solid fa-desktop text-slate-400"></i> Sessioni Attive (${sessions.length})
-            </h4>
-            <div class="space-y-2">
-                ${sessions.length ? sessions.map(s => `
-                    <div class="bg-[#0f111a] border border-[#2a2e3f] rounded-lg p-2.5 flex items-center justify-between gap-2 text-xs">
-                        <div class="min-w-0">
-                            <div class="text-slate-200 font-medium truncate">${escapeHtml(s.device || '-')}</div>
-                            <div class="text-[10px] text-slate-400">${escapeHtml(s.ip || '')} • ${escapeHtml(s.location || '')} • ${escapeHtml(s.last_active || '')}</div>
-                        </div>
-                        <button type="button" onclick="revokeSession('${escapeJsArg(user.id)}', '${escapeJsArg(s.id)}')"
-                            class="text-[10px] text-red-400 hover:underline shrink-0">Revoca</button>
-                    </div>
-                `).join('') : '<div class="text-slate-500 text-xs">Nessuna sessione attiva.</div>'}
-            </div>
-        </div>
-
-        <div class="pt-4">
-            <h4 class="text-xs font-semibold text-white mb-2 flex items-center gap-2">
-                <i class="fa-solid fa-sliders text-slate-400"></i> Permessi Modulari
-            </h4>
-            <div class="space-y-1.5">
-                ${uaModules.map(mod => {
-                    const perms = (user.permissions && user.permissions[mod.key]) || { view: false, create: false, edit: false, delete: false };
-                    return `
-                        <div class="bg-[#0f111a] border border-[#2a2e3f] rounded-lg p-2.5 flex items-center justify-between text-xs">
-                            <span class="flex items-center gap-2 text-slate-300"><i class="${escapeHtml(mod.icon)} text-slate-400"></i> ${escapeHtml(mod.label)}</span>
-                            <span class="text-[10px] text-slate-400">
-                                ${perms.view ? '👁' : '—'} ${perms.create ? '➕' : ''} ${perms.edit ? '✏️' : ''} ${perms.delete ? '🗑' : ''}
-                            </span>
-                        </div>
-                    `;
-                }).join('')}
-            </div>
-        </div>
+        ${tabContentHtml}
     `;
+}
+
+function setUaDetailSubtab(subtab) {
+    uaDetailTab = subtab;
+    const user = uaUsers.find(u => u.id === uaSelectedUserId);
+    renderUserAccessDetail(user || null);
+}
+
+async function toggleUserModulePermission(userId, moduleKey, actionKey, checked) {
+    const user = uaUsers.find(u => u.id === userId);
+    if (!user) return;
+    if (!user.permissions) user.permissions = {};
+    if (!user.permissions[moduleKey]) {
+        user.permissions[moduleKey] = { view: false, create: false, edit: false, delete: false };
+    }
+    user.permissions[moduleKey][actionKey] = Boolean(checked);
+
+    try {
+        await apiFetch('/api/users-access/permissions', {
+            method: 'POST',
+            body: JSON.stringify({ user_id: userId, permissions: user.permissions })
+        });
+    } catch (e) {
+        console.error('Errore salvataggio permesso:', e);
+    }
+}
+
+async function changeUserRoleInline(userId, newRole) {
+    const user = uaUsers.find(u => u.id === userId);
+    if (!user || user.role === newRole) return;
+    user.role = newRole;
+    renderUsersAccessListsAndDetail();
+
+    try {
+        const res = await apiFetch('/api/users-access/users/update', {
+            method: 'POST',
+            body: JSON.stringify({ id: userId, role: newRole, apply_role_template: true })
+        });
+        if (res.ok) {
+            await loadUsersAccessView();
+        }
+    } catch (e) {
+        console.error('Errore cambio ruolo:', e);
+    }
 }
 
 async function revokeSession(userId, sessionId) {
@@ -3009,281 +3208,949 @@ async function submitAccessInvite(event) {
     }
 }
 
-// --- IMPOSTAZIONI ---
-let settingsState = null;
-let activeSettingsTab = 'Profilo';
+// ============================================================================
+// SEZIONE 6: IMPOSTAZIONI (DNA HUB)
+// ============================================================================
+const SETTINGS_MAIN_TABS = [
+    { id: 'Generale', icon: 'fa-solid fa-gear' },
+    { id: 'Sicurezza', icon: 'fa-solid fa-lock' },
+    { id: 'Integrazioni', icon: 'fa-solid fa-layer-group' },
+    { id: 'Notifiche', icon: 'fa-regular fa-bell' },
+    { id: 'Sistema', icon: 'fa-solid fa-sliders' },
+    { id: 'Manutenzione', icon: 'fa-solid fa-screwdriver-wrench' },
+    { id: 'Dati e Backup', icon: 'fa-solid fa-database' }
+];
+
+const SETTINGS_SIDE_ITEMS = [
+    { id: 'Profilo e Account', label: 'Profilo e Account', icon: 'fa-regular fa-user' },
+    { id: 'Aspetto e Tema', label: 'Aspetto e Tema', icon: 'fa-solid fa-palette' },
+    { id: 'Preferenze', label: 'Preferenze', icon: 'fa-solid fa-sliders' },
+    { id: 'Informazioni Azienda', label: 'Informazioni Azienda', icon: 'fa-regular fa-building' },
+    { id: 'Lingua e Fuso Orario', label: 'Lingua e Fuso Orario', icon: 'fa-solid fa-globe' }
+];
+
+const DEFAULT_SETTINGS_STATE = {
+    profile: {
+        firstName: 'Andrea',
+        lastName: 'Di Napoli',
+        email: 'andrea@dnainformatica.com',
+        role: 'Super Admin',
+        status: 'Account attivo',
+        avatarUrl: ''
+    },
+    appearance: {
+        theme: 'dark',
+        accentColor: 'blue',
+        compactSidebar: false
+    },
+    preferences: {
+        defaultLanding: 'Dashboard',
+        autoRefreshSeconds: 30,
+        confirmDestructive: true
+    },
+    company: {
+        name: 'DNA Informatica',
+        vat: '',
+        website: 'https://dnainformatica.com',
+        supportEmail: 'support@dnainformatica.com'
+    },
+    localization: {
+        language: 'it',
+        timezone: 'Europe/Rome',
+        dateFormat: 'DD/MM/YYYY'
+    },
+    security: {
+        twoFactorEnabled: false,
+        sessionTimeoutMinutes: 120,
+        ipWhitelist: ''
+    },
+    services: [
+        { key: 'github', name: 'GitHub', icon: 'fa-brands fa-github', iconColor: 'text-white', connected: true, apiKey: '' },
+        { key: 'supabase', name: 'Supabase', icon: 'fa-solid fa-bolt', iconColor: 'text-emerald-400', connected: true, apiKey: '' },
+        { key: 'aruba', name: 'Aruba Cloud', icon: 'fa-solid fa-cloud', iconColor: 'text-orange-400', connected: true, apiKey: '' },
+        { key: 'openai', name: 'OpenAI (ChatGPT)', icon: 'fa-solid fa-circle-nodes', iconColor: 'text-teal-300', connected: true, apiKey: '' },
+        { key: 'gemini', name: 'Google Gemini', icon: 'fa-solid fa-sparkles', iconColor: 'text-blue-400', connected: true, apiKey: '' },
+        { key: 'deepseek', name: 'DeepSeek', icon: 'fa-solid fa-fish', iconColor: 'text-sky-400', connected: false, apiKey: '' }
+    ],
+    quick: {
+        maintenanceMode: false,
+        systemLog: true,
+        autoBackup: true,
+        emailNotifications: true,
+        darkTheme: true
+    },
+    backup: {
+        frequency: 'Giornaliero (03:00)',
+        retentionDays: 14,
+        lastBackup: 'Oggi, 03:00'
+    }
+};
+
+let settingsState = JSON.parse(JSON.stringify(DEFAULT_SETTINGS_STATE));
+let settingsSnapshot = JSON.parse(JSON.stringify(DEFAULT_SETTINGS_STATE));
+let settingsActiveTab = 'Generale';
+let settingsActiveSide = 'Profilo e Account';
+let settingsPasswordVisible = false;
+
+function cloneSettings(obj) {
+    return JSON.parse(JSON.stringify(obj));
+}
+
+function applyThemeMode(isDark) {
+    const mode = isDark ? 'dark' : 'light';
+    settingsState.quick.darkTheme = Boolean(isDark);
+    settingsState.appearance.theme = mode;
+
+    document.documentElement.setAttribute('data-theme', mode);
+    document.documentElement.classList.toggle('dark', Boolean(isDark));
+    document.body?.classList.toggle('theme-light', !isDark);
+
+    try {
+        localStorage.setItem('dna_hub_theme', mode);
+    } catch (e) {}
+}
+
+function initSavedTheme() {
+    try {
+        const saved = localStorage.getItem('dna_hub_theme');
+        if (saved === 'light') {
+            applyThemeMode(false);
+        } else {
+            applyThemeMode(true);
+        }
+    } catch (e) {
+        applyThemeMode(true);
+    }
+}
+
+function hydrateSettingsFromBackend(data) {
+    const base = cloneSettings(DEFAULT_SETTINGS_STATE);
+    const src = (data && data.settings) ? data.settings : (data || {});
+    const prof = src.profile || {};
+    const appCfg = src.appearance || {};
+    const quick = src.quick || {};
+    const comp = src.company || {};
+    const loc = src.locale || {};
+    const sec = src.security || {};
+    const bak = src.backup || {};
+
+    return {
+        ...base,
+        profile: {
+            ...base.profile,
+            firstName: prof.first_name ?? prof.firstName ?? base.profile.firstName,
+            lastName: prof.last_name ?? prof.lastName ?? base.profile.lastName,
+            email: prof.email ?? base.profile.email,
+            role: prof.role ?? base.profile.role,
+            status: prof.status ?? base.profile.status
+        },
+        appearance: {
+            ...base.appearance,
+            theme: appCfg.theme ?? base.appearance.theme,
+            accentColor: appCfg.accent ?? appCfg.accentColor ?? base.appearance.accentColor,
+            compactSidebar: Boolean(appCfg.compact_ui ?? appCfg.compactSidebar ?? base.appearance.compactSidebar)
+        },
+        company: {
+            ...base.company,
+            name: comp.name ?? base.company.name,
+            vat: comp.vat ?? base.company.vat,
+            website: comp.hub_domain ?? comp.website ?? base.company.website,
+            supportEmail: comp.support_email ?? comp.supportEmail ?? base.company.supportEmail
+        },
+        localization: {
+            ...base.localization,
+            language: loc.language ?? base.localization.language,
+            timezone: loc.timezone ?? base.localization.timezone,
+            dateFormat: loc.date_format ?? loc.dateFormat ?? base.localization.dateFormat
+        },
+        security: {
+            ...base.security,
+            twoFactorEnabled: Boolean(sec.enforce_2fa ?? sec.twoFactorEnabled ?? base.security.twoFactorEnabled),
+            sessionTimeoutMinutes: sec.session_timeout_min ?? sec.sessionTimeoutMinutes ?? base.security.sessionTimeoutMinutes,
+            ipWhitelist: sec.ip_allowlist ?? sec.ipWhitelist ?? base.security.ipWhitelist
+        },
+        quick: {
+            maintenanceMode: Boolean(quick.maintenance_mode ?? quick.maintenanceMode ?? base.quick.maintenanceMode),
+            systemLog: Boolean(quick.system_logging ?? quick.systemLog ?? base.quick.systemLog),
+            autoBackup: Boolean(quick.auto_config_backup ?? quick.autoBackup ?? base.quick.autoBackup),
+            emailNotifications: Boolean(quick.email_notifications ?? quick.emailNotifications ?? base.quick.emailNotifications),
+            darkTheme: Boolean(quick.dark_theme ?? quick.darkTheme ?? base.quick.darkTheme)
+        },
+        backup: {
+            ...base.backup,
+            lastBackup: src.last_backup_at ?? bak.lastBackup ?? base.backup.lastBackup
+        },
+        services: Array.isArray(src.integrations) && src.integrations.length
+            ? src.integrations.map(i => {
+                const match = base.services.find(d => d.key === i.id);
+                return {
+                    key: i.id,
+                    name: i.name,
+                    icon: i.icon || match?.icon || 'fa-solid fa-plug',
+                    iconColor: match?.iconColor || 'text-blue-400',
+                    connected: Boolean(i.connected),
+                    apiKey: ''
+                };
+            })
+            : base.services
+    };
+}
 
 async function loadSettingsView() {
     try {
         const res = await apiFetch('/api/settings');
-        if (!res.ok) throw new Error('Errore caricamento settings');
-        settingsState = await res.json();
-        renderSettingsView();
-    } catch (e) {
-        console.error('Errore settings:', e);
+        if (res && res.ok) {
+            const data = await res.json();
+            settingsState = hydrateSettingsFromBackend(data);
+        }
+    } catch (err) {
+        console.warn('Uso impostazioni locali di default:', err);
     }
+
+    applyThemeMode(settingsState.quick.darkTheme);
+    settingsSnapshot = cloneSettings(settingsState);
+    renderSettingsAll();
+    bindSettingsFooterButtons();
 }
 
-function renderSettingsView() {
-    const kpiContainer = document.getElementById('settings-kpis');
-    const tabsContainer = document.getElementById('settings-main-tabs');
-    const contentContainer = document.getElementById('settings-tab-content');
-    if (!kpiContainer || !tabsContainer || !contentContainer || !settingsState) return;
+function renderSettingsAll() {
+    renderSettingsKpis();
+    renderSettingsTabs();
+    renderSettingsContent();
+}
 
-    const k = settingsState.kpis || {};
-    kpiContainer.innerHTML = `
-        <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4">
-            <div class="text-[11px] text-slate-400">Stato Configurazione</div>
-            <div class="text-lg font-bold ${k.config_ok ? 'text-emerald-400' : 'text-amber-400'} mt-1">${escapeHtml(k.config_status || '-')}</div>
-        </div>
-        <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4">
-            <div class="text-[11px] text-slate-400">Sicurezza</div>
-            <div class="text-lg font-bold ${k.security_status === 'Attiva' ? 'text-emerald-400' : 'text-red-400'} mt-1">${escapeHtml(k.security_status || '-')}</div>
-        </div>
-        <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4">
-            <div class="text-[11px] text-slate-400">Integrazioni</div>
-            <div class="text-lg font-bold text-white mt-1">${k.integrations_connected ?? 0} / ${k.integrations_total ?? 0}</div>
-        </div>
-        <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4">
-            <div class="text-[11px] text-slate-400">Notifiche</div>
-            <div class="text-lg font-bold text-white mt-1">${escapeHtml(k.notifications_status || '-')}</div>
-        </div>
-        <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-4">
-            <div class="text-[11px] text-slate-400">Backup</div>
-            <div class="text-lg font-bold text-white mt-1">${escapeHtml(k.backup_status || '-')}</div>
-        </div>
-    `;
+function renderSettingsKpis() {
+    const el = document.getElementById('settings-kpis');
+    if (!el) return;
 
-    const tabs = [
-        { id: 'Profilo', icon: 'fa-solid fa-user' },
-        { id: 'Integrazioni', icon: 'fa-solid fa-plug' },
-        { id: 'Sicurezza', icon: 'fa-solid fa-shield-halved' },
+    const connectedCount = (settingsState.services || []).filter(s => s.connected).length;
+    const totalServices = (settingsState.services || []).length;
+
+    const kpis = [
+        {
+            label: 'Configurazione',
+            value: 'Completa',
+            valueClass: 'text-emerald-400',
+            icon: 'fa-solid fa-gear',
+            iconWrap: 'bg-blue-500/15 text-blue-400 border-blue-500/25',
+            rightBadge: '<i class="fa-solid fa-check text-emerald-400 text-xs"></i>'
+        },
+        {
+            label: 'Sicurezza',
+            value: 'Attiva',
+            valueClass: 'text-emerald-400',
+            icon: 'fa-solid fa-lock',
+            iconWrap: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25',
+            rightBadge: ''
+        },
+        {
+            label: 'Integrazioni',
+            value: `${connectedCount} collegate`,
+            valueClass: 'text-blue-400',
+            icon: 'fa-solid fa-layer-group',
+            iconWrap: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/25',
+            rightBadge: `<span class="text-[10px] text-slate-500">${connectedCount}/${totalServices}</span>`
+        },
+        {
+            label: 'Notifiche',
+            value: settingsState.quick.emailNotifications ? 'Attive' : 'Disattive',
+            valueClass: settingsState.quick.emailNotifications ? 'text-emerald-400' : 'text-slate-400',
+            icon: 'fa-regular fa-envelope',
+            iconWrap: 'bg-sky-500/15 text-sky-400 border-sky-500/25',
+            rightBadge: ''
+        },
+        {
+            label: 'Backup Config.',
+            value: settingsState.quick.autoBackup ? 'Automatico' : 'Manuale',
+            valueClass: settingsState.quick.autoBackup ? 'text-purple-400' : 'text-amber-400',
+            icon: 'fa-solid fa-database',
+            iconWrap: 'bg-purple-500/15 text-purple-400 border-purple-500/25',
+            rightBadge: ''
+        }
     ];
-    tabsContainer.innerHTML = tabs.map(t => {
-        const isActive = activeSettingsTab === t.id;
+
+    el.innerHTML = kpis.map(k => `
+        <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl px-4 py-3.5 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-lg border flex items-center justify-center shrink-0 ${k.iconWrap}">
+                    <i class="${k.icon} text-sm"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="text-[11px] text-slate-400 truncate">${k.label}</div>
+                    <div class="text-sm font-bold leading-snug mt-0.5 ${k.valueClass}">${k.value}</div>
+                </div>
+            </div>
+            ${k.rightBadge}
+        </div>
+    `).join('');
+}
+
+function renderSettingsTabs() {
+    const el = document.getElementById('settings-main-tabs');
+    if (!el) return;
+
+    el.innerHTML = SETTINGS_MAIN_TABS.map(t => {
+        const active = settingsActiveTab === t.id;
         return `
-            <button type="button" onclick="selectSettingsTab('${t.id}', this)"
-                class="settings-tab px-4 py-2 text-xs font-medium border-b-2 flex items-center gap-2 ${isActive ? 'text-blue-400 border-blue-500' : 'text-slate-400 border-transparent hover:text-slate-200'}">
-                <i class="${t.icon}"></i> ${t.id}
+            <button type="button" onclick="selectSettingsTab('${t.id}')"
+                class="px-3.5 py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition ${active ? 'bg-[#1f2333] text-white border border-blue-500/40' : 'text-slate-400 hover:text-slate-200 hover:bg-[#181b26]'}">
+                <i class="${t.icon} ${active ? 'text-blue-400' : 'text-slate-500'}"></i>
+                <span>${t.id}</span>
             </button>
         `;
     }).join('');
-
-    renderSettingsContent(activeSettingsTab);
 }
 
-function selectSettingsTab(tabId, btnEl) {
-    activeSettingsTab = tabId;
-    document.querySelectorAll('.settings-tab').forEach(btn => {
-        btn.classList.remove('text-blue-400', 'border-blue-500');
-        btn.classList.add('text-slate-400', 'border-transparent');
-    });
-    if (btnEl) {
-        btnEl.classList.remove('text-slate-400', 'border-transparent');
-        btnEl.classList.add('text-blue-400', 'border-blue-500');
+function selectSettingsTab(tabId) {
+    captureSettingsFormInputs();
+    settingsActiveTab = tabId;
+    renderSettingsTabs();
+    renderSettingsContent();
+}
+
+function selectSettingsSide(sideId) {
+    captureSettingsFormInputs();
+    settingsActiveSide = sideId;
+    renderSettingsContent();
+}
+
+function captureSettingsFormInputs() {
+    const firstName = document.getElementById('set-first-name');
+    const lastName = document.getElementById('set-last-name');
+    const email = document.getElementById('set-email');
+    if (firstName) settingsState.profile.firstName = firstName.value.trim();
+    if (lastName) settingsState.profile.lastName = lastName.value.trim();
+    if (email) settingsState.profile.email = email.value.trim();
+
+    const qMaint = document.getElementById('q-maint');
+    const qSyslog = document.getElementById('q-syslog');
+    const qAutobackup = document.getElementById('q-autobackup');
+    const qEmailnotif = document.getElementById('q-emailnotif');
+    const qDarktheme = document.getElementById('q-darktheme');
+    if (qMaint) settingsState.quick.maintenanceMode = qMaint.checked;
+    if (qSyslog) settingsState.quick.systemLog = qSyslog.checked;
+    if (qAutobackup) settingsState.quick.autoBackup = qAutobackup.checked;
+    if (qEmailnotif) settingsState.quick.emailNotifications = qEmailnotif.checked;
+    if (qDarktheme) settingsState.quick.darkTheme = qDarktheme.checked;
+
+    const compName = document.getElementById('set-company-name');
+    const compVat = document.getElementById('set-company-vat');
+    const compWeb = document.getElementById('set-company-web');
+    const compSupport = document.getElementById('set-company-support');
+    if (compName) settingsState.company.name = compName.value.trim();
+    if (compVat) settingsState.company.vat = compVat.value.trim();
+    if (compWeb) settingsState.company.website = compWeb.value.trim();
+    if (compSupport) settingsState.company.supportEmail = compSupport.value.trim();
+
+    const locLang = document.getElementById('set-loc-lang');
+    const locTz = document.getElementById('set-loc-tz');
+    const locDate = document.getElementById('set-loc-date');
+    if (locLang) settingsState.localization.language = locLang.value;
+    if (locTz) settingsState.localization.timezone = locTz.value;
+    if (locDate) settingsState.localization.dateFormat = locDate.value;
+
+    const sec2fa = document.getElementById('set-sec-2fa');
+    const secTimeout = document.getElementById('set-sec-timeout');
+    const secIp = document.getElementById('set-sec-ip');
+    if (sec2fa) settingsState.security.twoFactorEnabled = sec2fa.checked;
+    if (secTimeout) settingsState.security.sessionTimeoutMinutes = Number(secTimeout.value) || 120;
+    if (secIp) settingsState.security.ipWhitelist = secIp.value.trim();
+}
+
+function toggleQuickSetting(key, checked) {
+    settingsState.quick[key] = Boolean(checked);
+    if (key === 'darkTheme') {
+        applyThemeMode(Boolean(checked));
     }
-    renderSettingsContent(tabId);
+    renderSettingsKpis();
 }
 
-async function saveActiveSettingsTab() {
-    if (activeSettingsTab === 'Profilo') {
-        await saveSettingsProfile();
-    } else if (activeSettingsTab === 'Sicurezza') {
-        await saveSettingsSecurity();
-    } else {
-        await loadSettingsView();
-        alert('✅ Impostazioni aggiornate.');
-    }
+function toggleServiceConnection(serviceKey) {
+    const srv = settingsState.services.find(s => s.key === serviceKey);
+    if (!srv) return;
+    srv.connected = !srv.connected;
+    renderSettingsKpis();
+    renderSettingsContent();
 }
 
-function renderSettingsContent(tabId) {
-    const content = document.getElementById('settings-tab-content');
-    if (!content || !settingsState) return;
-    const s = settingsState.settings || {};
+function renderGeneraleSidePanel() {
+    const p = settingsState.profile;
 
-    if (tabId === 'Profilo') {
-        const p = s.profile || {};
-        content.innerHTML = `
-            <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-5 space-y-3 text-xs">
-                <h3 class="text-sm font-semibold text-white mb-2">Profilo Account</h3>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-slate-400 mb-1">Nome</label>
-                        <input id="set-first-name" type="text" value="${escapeHtml(p.first_name || '')}"
-                            class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white outline-none focus:border-blue-500">
-                    </div>
-                    <div>
-                        <label class="block text-slate-400 mb-1">Cognome</label>
-                        <input id="set-last-name" type="text" value="${escapeHtml(p.last_name || '')}"
-                            class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white outline-none focus:border-blue-500">
-                    </div>
-                    <div class="sm:col-span-2">
-                        <label class="block text-slate-400 mb-1">Email</label>
-                        <input id="set-email" type="email" value="${escapeHtml(p.email || '')}"
-                            class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white outline-none focus:border-blue-500">
-                    </div>
+    if (settingsActiveSide === 'Aspetto e Tema') {
+        return `
+            <div class="flex items-start gap-3">
+                <div class="w-9 h-9 rounded-lg bg-purple-500/15 border border-purple-500/25 text-purple-400 flex items-center justify-center shrink-0 mt-0.5">
+                    <i class="fa-solid fa-palette text-sm"></i>
                 </div>
-                <div class="pt-3 border-t border-[#2a2e3f] flex justify-end gap-2">
-                    <button type="button" onclick="openPasswordModal()" class="px-4 py-2 rounded-lg bg-[#1f2333] hover:bg-[#2a2e3f] text-slate-300">Cambia Password</button>
-                    <button type="button" onclick="saveSettingsProfile()" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium">Salva Profilo</button>
+                <div>
+                    <h3 class="text-sm font-bold text-white">Aspetto e Tema</h3>
+                    <p class="text-[11px] text-slate-400">Personalizza colori dell'interfaccia e layout della sidebar.</p>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <div class="bg-[#0f111a] border border-blue-500/40 rounded-xl p-4">
+                    <div class="font-semibold text-white flex items-center justify-between">
+                        <span>Tema Scuro (DNA Night)</span>
+                        <span class="text-[10px] px-2 py-0.5 rounded bg-blue-500/20 text-blue-300">${settingsState.quick.darkTheme ? 'Attivo' : 'Disattivo'}</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1">Sfondo scuro ad alto contrasto ottimizzato per sessioni prolungate.</p>
+                </div>
+                <div class="bg-[#0f111a] border border-[#2a2e3f] rounded-xl p-4">
+                    <div class="font-semibold text-white">Colore Primario</div>
+                    <div class="flex items-center gap-2 mt-2">
+                        ${['blue', 'indigo', 'emerald', 'purple'].map(c => `
+                            <button type="button" onclick="settingsState.appearance.accentColor='${c}'; renderSettingsContent();"
+                                class="px-2.5 py-1 rounded-md text-[11px] border ${settingsState.appearance.accentColor === c ? 'border-blue-400 bg-blue-500/20 text-white' : 'border-[#2a2e3f] text-slate-400'}">
+                                ${c}
+                            </button>
+                        `).join('')}
+                    </div>
                 </div>
             </div>
         `;
-    } else if (tabId === 'Integrazioni') {
-        const integrations = s.integrations || [];
-        content.innerHTML = `
-            <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-5 space-y-3 text-xs">
-                <h3 class="text-sm font-semibold text-white mb-2">Integrazioni</h3>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    ${integrations.map(integ => `
-                        <div class="bg-[#141722] border border-[#2a2e3f] rounded-lg p-3 flex items-center justify-between gap-2">
-                            <div class="flex items-center gap-2 min-w-0">
-                                <i class="${escapeHtml(integ.icon || 'fa-solid fa-plug')} text-slate-300"></i>
-                                <div class="min-w-0">
-                                    <div class="text-slate-200 font-medium truncate">${escapeHtml(integ.name)}</div>
-                                    <div class="text-[10px] text-slate-400 truncate">${escapeHtml(integ.subtitle || '')}</div>
+    }
+
+    if (settingsActiveSide === 'Preferenze') {
+        return `
+            <div class="flex items-start gap-3">
+                <div class="w-9 h-9 rounded-lg bg-sky-500/15 border border-sky-500/25 text-sky-400 flex items-center justify-center shrink-0 mt-0.5">
+                    <i class="fa-solid fa-sliders text-sm"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-bold text-white">Preferenze Operazioni</h3>
+                    <p class="text-[11px] text-slate-400">Imposta schermata iniziale e frequenza aggiornamento metriche.</p>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <div>
+                    <label class="block text-[11px] text-slate-400 mb-1.5">Vista iniziale all'accesso</label>
+                    <select onchange="settingsState.preferences.defaultLanding=this.value"
+                        class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-blue-500">
+                        ${['Dashboard', 'Progetti', 'VPS Manager', 'Servizi', 'Utenti e Accessi'].map(v =>
+                            `<option value="${v}" ${settingsState.preferences.defaultLanding === v ? 'selected' : ''}>${v}</option>`
+                        ).join('')}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[11px] text-slate-400 mb-1.5">Aggiornamento telemetria (secondi)</label>
+                    <input type="number" min="5" max="300" value="${settingsState.preferences.autoRefreshSeconds}"
+                        onchange="settingsState.preferences.autoRefreshSeconds=Number(this.value)||30"
+                        class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-blue-500">
+                </div>
+            </div>
+        `;
+    }
+
+    if (settingsActiveSide === 'Informazioni Azienda') {
+        const c = settingsState.company;
+        return `
+            <div class="flex items-start gap-3">
+                <div class="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-500/25 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
+                    <i class="fa-regular fa-building text-sm"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-bold text-white">Informazioni Azienda</h3>
+                    <p class="text-[11px] text-slate-400">Dati societari e recapiti tecnici dell'organizzazione.</p>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <div>
+                    <label class="block text-[11px] text-slate-400 mb-1.5">Ragione Sociale</label>
+                    <input id="set-company-name" type="text" value="${escapeHtml(c.name)}" class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-[11px] text-slate-400 mb-1.5">Partita IVA / Tax ID</label>
+                    <input id="set-company-vat" type="text" value="${escapeHtml(c.vat)}" placeholder="IT00000000000" class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-[11px] text-slate-400 mb-1.5">Sito Web / Dominio Hub</label>
+                    <input id="set-company-web" type="text" value="${escapeHtml(c.website)}" class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-[11px] text-slate-400 mb-1.5">Email Supporto Tecnico</label>
+                    <input id="set-company-support" type="email" value="${escapeHtml(c.supportEmail)}" class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-blue-500">
+                </div>
+            </div>
+        `;
+    }
+
+    if (settingsActiveSide === 'Lingua e Fuso Orario') {
+        const l = settingsState.localization;
+        return `
+            <div class="flex items-start gap-3">
+                <div class="w-9 h-9 rounded-lg bg-amber-500/15 border border-amber-500/25 text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
+                    <i class="fa-solid fa-globe text-sm"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-bold text-white">Lingua e Fuso Orario</h3>
+                    <p class="text-[11px] text-slate-400">Localizzazione dei log, backup pianificati e date di sistema.</p>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                <div>
+                    <label class="block text-[11px] text-slate-400 mb-1.5">Lingua Interfaccia</label>
+                    <select id="set-loc-lang" class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-blue-500">
+                        <option value="it" ${l.language === 'it' || l.language === 'it-IT' ? 'selected' : ''}>Italiano (IT)</option>
+                        <option value="en" ${l.language === 'en' || l.language === 'en-US' ? 'selected' : ''}>English (US)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[11px] text-slate-400 mb-1.5">Fuso Orario Server</label>
+                    <select id="set-loc-tz" class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-blue-500">
+                        <option value="Europe/Rome" ${l.timezone === 'Europe/Rome' ? 'selected' : ''}>Europe/Rome (CET/CEST)</option>
+                        <option value="UTC" ${l.timezone === 'UTC' ? 'selected' : ''}>UTC</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[11px] text-slate-400 mb-1.5">Formato Data</label>
+                    <select id="set-loc-date" class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-blue-500">
+                        <option value="DD/MM/YYYY" ${l.dateFormat === 'DD/MM/YYYY' ? 'selected' : ''}>DD/MM/YYYY</option>
+                        <option value="YYYY-MM-DD" ${l.dateFormat === 'YYYY-MM-DD' ? 'selected' : ''}>YYYY-MM-DD</option>
+                    </select>
+                </div>
+            </div>
+        `;
+    }
+
+    const initials = `${(p.firstName || 'A')[0] || ''}${(p.lastName || 'N')[0] || ''}`.toUpperCase();
+    return `
+        <div class="flex items-start gap-3">
+            <div class="w-9 h-9 rounded-lg bg-blue-500/15 border border-blue-500/25 text-blue-400 flex items-center justify-center shrink-0 mt-0.5">
+                <i class="fa-regular fa-user text-sm"></i>
+            </div>
+            <div>
+                <h3 class="text-sm font-bold text-white">Profilo e Account</h3>
+                <p class="text-[11px] text-slate-400">Gestisci i tuoi dati personali e le impostazioni dell'account.</p>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#2a2e3f]/70">
+            <div class="flex items-center gap-3.5">
+                <div class="w-14 h-14 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 text-white font-bold text-lg flex items-center justify-center shrink-0">
+                    ${escapeHtml(initials)}
+                </div>
+                <div>
+                    <div class="text-sm font-bold text-white">${escapeHtml(p.firstName)} ${escapeHtml(p.lastName)}</div>
+                    <div class="text-xs text-slate-400">${escapeHtml(p.email)}</div>
+                    <div class="flex items-center gap-2 mt-1.5">
+                        <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blue-500/20 text-blue-300 border border-blue-500/30">${escapeHtml(p.role)}</span>
+                        <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">${escapeHtml(p.status)}</span>
+                    </div>
+                </div>
+            </div>
+            <button type="button" onclick="triggerSettingsAvatarUpload()"
+                class="px-3.5 py-2 rounded-lg bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] text-slate-200 text-xs font-medium inline-flex items-center gap-2">
+                <i class="fa-solid fa-camera text-xs"></i>
+                <span>Cambia avatar</span>
+            </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+                <label class="block text-[11px] text-slate-400 mb-1.5">Nome</label>
+                <input id="set-first-name" type="text" value="${escapeHtml(p.firstName)}"
+                    class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-blue-500">
+            </div>
+            <div>
+                <label class="block text-[11px] text-slate-400 mb-1.5">Cognome</label>
+                <input id="set-last-name" type="text" value="${escapeHtml(p.lastName)}"
+                    class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-blue-500">
+            </div>
+            <div>
+                <label class="block text-[11px] text-slate-400 mb-1.5">Email</label>
+                <input id="set-email" type="email" value="${escapeHtml(p.email)}"
+                    class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-blue-500">
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-end gap-3">
+            <div class="flex-1 min-w-[220px]">
+                <label class="block text-[11px] text-slate-400 mb-1.5">Password</label>
+                <div class="relative">
+                    <input id="set-password-preview" type="${settingsPasswordVisible ? 'text' : 'password'}" value="••••••••••••" readonly
+                        class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg pl-3 pr-9 py-2 text-xs text-slate-300 outline-none">
+                    <button type="button" onclick="settingsPasswordVisible = !settingsPasswordVisible; renderSettingsContent();"
+                        class="absolute right-2.5 top-2 text-slate-400 hover:text-white text-xs">
+                        <i class="fa-regular ${settingsPasswordVisible ? 'fa-eye-slash' : 'fa-eye'}"></i>
+                    </button>
+                </div>
+            </div>
+            <button type="button" onclick="openChangePasswordPrompt()"
+                class="px-3.5 py-2 rounded-lg bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] text-slate-200 text-xs font-medium inline-flex items-center gap-2">
+                <i class="fa-solid fa-key text-xs"></i>
+                <span>Cambia password</span>
+            </button>
+        </div>
+    `;
+}
+
+function renderSettingsContent() {
+    const container = document.getElementById('settings-tab-content');
+    if (!container) return;
+
+    if (settingsActiveTab === 'Sicurezza') {
+        const s = settingsState.security;
+        container.innerHTML = `
+            <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-5 space-y-5">
+                <div class="flex items-start gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-500/25 text-emerald-400 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-shield-halved text-sm"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-white">Sicurezza e Controllo Accessi</h3>
+                        <p class="text-[11px] text-slate-400">Autenticazione a due fattori, durata sessioni e restrizioni IP.</p>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                    <div class="bg-[#0f111a] border border-[#2a2e3f] rounded-xl p-4 flex items-center justify-between gap-4">
+                        <div>
+                            <div class="font-semibold text-white">Autenticazione a due fattori (2FA)</div>
+                            <div class="text-[11px] text-slate-400 mt-0.5">Richiedi codice OTP all'accesso degli amministratori.</div>
+                        </div>
+                        <label class="set-switch">
+                            <input id="set-sec-2fa" type="checkbox" ${s.twoFactorEnabled ? 'checked' : ''}>
+                            <span class="set-slider"></span>
+                        </label>
+                    </div>
+                    <div class="bg-[#0f111a] border border-[#2a2e3f] rounded-xl p-4">
+                        <label class="block text-[11px] text-slate-400 mb-1.5">Scadenza sessione inattiva (minuti)</label>
+                        <input id="set-sec-timeout" type="number" min="15" max="1440" value="${s.sessionTimeoutMinutes}"
+                            class="w-full bg-[#181b26] border border-[#2a2e3f] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-blue-500">
+                    </div>
+                    <div class="md:col-span-2 bg-[#0f111a] border border-[#2a2e3f] rounded-xl p-4">
+                        <label class="block text-[11px] text-slate-400 mb-1.5">IP Whitelist (separati da virgola, vuoto = tutti)</label>
+                        <input id="set-sec-ip" type="text" value="${escapeHtml(s.ipWhitelist)}" placeholder="es. 81.127.84.109, 188.213.10.2"
+                            class="w-full bg-[#181b26] border border-[#2a2e3f] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-blue-500">
+                    </div>
+                </div>
+            </div>
+        `;
+        return;
+    }
+
+    if (settingsActiveTab === 'Integrazioni') {
+        container.innerHTML = `
+            <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-5 space-y-4">
+                <div class="flex items-start gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-blue-500/15 border border-blue-500/25 text-blue-400 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-layer-group text-sm"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-white">Connettori ed API Esterne</h3>
+                        <p class="text-[11px] text-slate-400">Attiva o disattiva le integrazioni collegate a DNA Hub.</p>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    ${settingsState.services.map(srv => `
+                        <div class="bg-[#0f111a] border border-[#2a2e3f] rounded-xl p-4 flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <i class="${srv.icon} ${srv.iconColor} text-lg w-6 text-center"></i>
+                                <div>
+                                    <div class="text-xs font-bold text-white">${escapeHtml(srv.name)}</div>
+                                    <div class="text-[11px] ${srv.connected ? 'text-emerald-400' : 'text-slate-400'}">
+                                        ${srv.connected ? 'Connessione attiva' : 'Non collegato'}
+                                    </div>
                                 </div>
                             </div>
-                            <button type="button" onclick="toggleIntegration('${escapeJsArg(integ.id)}')"
-                                class="text-[10px] px-2 py-1 rounded ${integ.connected ? 'bg-emerald-500/15 text-emerald-400' : 'bg-slate-500/15 text-slate-400'} shrink-0">
-                                ${integ.connected ? 'Attiva' : 'Disattiva'}
+                            <button type="button" onclick="toggleServiceConnection('${escapeJsArg(srv.key)}')"
+                                class="px-3 py-1.5 rounded-lg text-xs font-medium border ${srv.connected ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/25' : 'bg-[#1f2333] text-slate-200 border-[#2a2e3f] hover:bg-[#2a2e3f]'}">
+                                ${srv.connected ? 'Collegato' : 'Collega'}
                             </button>
                         </div>
                     `).join('')}
                 </div>
             </div>
         `;
-    } else if (tabId === 'Sicurezza') {
-        const sec = s.security || {};
-        content.innerHTML = `
-            <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-5 space-y-3 text-xs">
-                <h3 class="text-sm font-semibold text-white mb-2">Sicurezza</h3>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        return;
+    }
+
+    if (settingsActiveTab === 'Notifiche' || settingsActiveTab === 'Sistema' || settingsActiveTab === 'Manutenzione' || settingsActiveTab === 'Dati e Backup') {
+        const b = settingsState.backup;
+        container.innerHTML = `
+            <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-5 space-y-4 text-xs">
+                <div class="flex items-center justify-between gap-3 flex-wrap">
                     <div>
-                        <label class="block text-slate-400 mb-1">Timeout sessione (min)</label>
-                        <input id="set-timeout" type="number" value="${sec.session_timeout_min ?? 120}"
-                            class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white outline-none focus:border-blue-500">
+                        <h3 class="text-sm font-bold text-white">${escapeHtml(settingsActiveTab)}</h3>
+                        <p class="text-[11px] text-slate-400">Parametri operativi e manutenzione della configurazione DNA Hub.</p>
                     </div>
-                    <div>
-                        <label class="block text-slate-400 mb-1">Tentativi login max</label>
-                        <input id="set-attempts" type="number" value="${sec.max_login_attempts ?? 5}"
-                            class="w-full bg-[#0f111a] border border-[#2a2e3f] rounded-lg px-3 py-2 text-white outline-none focus:border-blue-500">
+                    <div class="flex items-center gap-2">
+                        <span class="px-2.5 py-1 rounded-md bg-blue-500/15 text-blue-300 border border-blue-500/25 text-[11px]">
+                            Ultimo backup: ${escapeHtml(b.lastBackup)}
+                        </span>
+                        <button type="button" onclick="triggerSettingsBackupNow()"
+                            class="px-3 py-1 rounded-md bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-medium">
+                            Backup ora
+                        </button>
                     </div>
                 </div>
-                <div class="pt-3 border-t border-[#2a2e3f] flex justify-end">
-                    <button type="button" onclick="saveSettingsSecurity()" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium">Salva Sicurezza</button>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-[#0f111a] border border-[#2a2e3f] rounded-xl p-4">
+                        <div class="text-[11px] text-slate-400">Frequenza Backup</div>
+                        <div class="text-sm font-semibold text-white mt-1">${escapeHtml(b.frequency)}</div>
+                    </div>
+                    <div class="bg-[#0f111a] border border-[#2a2e3f] rounded-xl p-4">
+                        <div class="text-[11px] text-slate-400">Retention Storico</div>
+                        <div class="text-sm font-semibold text-white mt-1">${b.retentionDays} giorni</div>
+                    </div>
+                    <div class="bg-[#0f111a] border border-[#2a2e3f] rounded-xl p-4 flex items-center justify-between">
+                        <div>
+                            <div class="text-[11px] text-slate-400">Modalità Manutenzione</div>
+                            <div class="text-sm font-semibold ${settingsState.quick.maintenanceMode ? 'text-amber-400' : 'text-emerald-400'} mt-1">
+                                ${settingsState.quick.maintenanceMode ? 'Attiva' : 'Disattiva'}
+                            </div>
+                        </div>
+                        <label class="set-switch">
+                            <input type="checkbox" ${settingsState.quick.maintenanceMode ? 'checked' : ''}
+                                onchange="toggleQuickSetting('maintenanceMode', this.checked); renderSettingsContent();">
+                            <span class="set-slider"></span>
+                        </label>
+                    </div>
                 </div>
             </div>
         `;
+        return;
     }
+
+    const sideMenuHtml = SETTINGS_SIDE_ITEMS.map(item => {
+        const active = settingsActiveSide === item.id;
+        return `
+            <button type="button" onclick="selectSettingsSide('${escapeJsArg(item.id)}')"
+                class="w-full text-left px-3.5 py-2.5 rounded-lg text-xs font-medium flex items-center gap-2.5 transition ${active ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30' : 'text-slate-400 hover:text-slate-200 hover:bg-[#1f2333]/60'}">
+                <i class="${item.icon} w-4 text-center"></i>
+                <span>${item.label}</span>
+            </button>
+        `;
+    }).join('');
+
+    const servicesHtml = settingsState.services.map(srv => `
+        <div class="flex items-center justify-between gap-3 py-2.5 border-b border-[#2a2e3f]/50 last:border-b-0">
+            <div class="flex items-center gap-3 min-w-0">
+                <i class="${srv.icon} ${srv.iconColor || 'text-slate-300'} text-base w-5 text-center shrink-0"></i>
+                <span class="text-xs font-medium text-slate-200 truncate">${escapeHtml(srv.name)}</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <span class="px-2.5 py-0.5 rounded-md text-[11px] font-medium ${srv.connected ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-slate-700/50 text-slate-400 border border-slate-600/40'}">
+                    ${srv.connected ? 'Collegato' : 'Non collegato'}
+                </span>
+                <button type="button" onclick="toggleServiceConnection('${escapeJsArg(srv.key)}')" title="Attiva / Disattiva ${escapeHtml(srv.name)}"
+                    class="w-7 h-7 rounded-lg bg-[#1f2333] hover:bg-[#2a2e3f] border border-[#2a2e3f] text-slate-400 hover:text-white flex items-center justify-center">
+                    <i class="fa-solid fa-gear text-xs"></i>
+                </button>
+            </div>
+        </div>
+    `).join('');
+
+    const mkQuickRow = (id, key, title, desc, checked) => `
+        <div class="flex items-center justify-between gap-4 py-2.5 border-b border-[#2a2e3f]/50 last:border-b-0">
+            <div class="min-w-0">
+                <div class="text-xs font-semibold text-white">${title}</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">${desc}</div>
+            </div>
+            <label class="set-switch">
+                <input id="${id}" type="checkbox" ${checked ? 'checked' : ''} onchange="toggleQuickSetting('${key}', this.checked)">
+                <span class="set-slider"></span>
+            </label>
+        </div>
+    `;
+
+    container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div class="lg:col-span-3 bg-[#181b26] border border-[#2a2e3f] rounded-xl p-2.5 space-y-1">
+                ${sideMenuHtml}
+            </div>
+
+            <div class="lg:col-span-9 bg-[#181b26] border border-[#2a2e3f] rounded-xl p-5 space-y-5">
+                ${renderGeneraleSidePanel()}
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-5 space-y-3">
+                <div class="flex items-start gap-3 pb-2">
+                    <div class="w-8 h-8 rounded-lg bg-blue-500/15 border border-blue-500/25 text-blue-400 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-gears text-xs"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-white">Integrazioni e Servizi</h3>
+                        <p class="text-[11px] text-slate-400">Configura i servizi esterni utilizzati da DNA Hub.</p>
+                    </div>
+                </div>
+                <div>${servicesHtml}</div>
+            </div>
+
+            <div class="bg-[#181b26] border border-[#2a2e3f] rounded-xl p-5 space-y-3">
+                <div class="flex items-start gap-3 pb-2">
+                    <div class="w-8 h-8 rounded-lg bg-indigo-500/15 border border-indigo-500/25 text-indigo-400 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-database text-xs"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-white">Impostazioni Rapide</h3>
+                        <p class="text-[11px] text-slate-400">Configurazioni principali del sistema.</p>
+                    </div>
+                </div>
+                <div>
+                    ${mkQuickRow('q-maint', 'maintenanceMode', 'Modalità manutenzione', 'Sospende temporaneamente l\'accesso alla piattaforma.', settingsState.quick.maintenanceMode)}
+                    ${mkQuickRow('q-syslog', 'systemLog', 'Log di sistema', 'Registra le attività principali degli utenti.', settingsState.quick.systemLog)}
+                    ${mkQuickRow('q-autobackup', 'autoBackup', 'Backup automatico configurazione', 'Salva periodicamente la configurazione di DNA Hub.', settingsState.quick.autoBackup)}
+                    ${mkQuickRow('q-emailnotif', 'emailNotifications', 'Notifiche email', 'Ricevi avvisi su backup, servizi e attività di sistema.', settingsState.quick.emailNotifications)}
+                    ${mkQuickRow('q-darktheme', 'darkTheme', 'Tema scuro (Default)', 'Interfaccia in modalità scura.', settingsState.quick.darkTheme)}
+                </div>
+            </div>
+        </div>
+    `;
 }
 
-async function saveSettingsProfile() {
-    const firstEl = document.getElementById('set-first-name');
-    if (!firstEl) return;
-    const payload = {
-        profile: {
-            first_name: firstEl.value.trim(),
-            last_name: document.getElementById('set-last-name')?.value.trim() || '',
-            email: document.getElementById('set-email')?.value.trim() || ''
+function triggerSettingsAvatarUpload() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.onchange = () => {
+        if (input.files && input.files[0]) {
+            alert(`Avatar "${input.files[0].name}" selezionato. Premi "Salva modifiche" per confermare.`);
         }
     };
-    try {
-        const res = await apiFetch('/api/settings', {
-            method: 'POST',
-            body: JSON.stringify(payload)
-        });
-        if (res.ok) {
-            alert('✅ Profilo salvato.');
-            await loadSettingsView();
-        }
-    } catch (e) {}
+    input.click();
 }
 
-async function saveSettingsSecurity() {
-    const timeoutEl = document.getElementById('set-timeout');
-    if (!timeoutEl) return;
-    const payload = {
-        security: {
-            session_timeout_min: parseInt(timeoutEl.value || '120', 10),
-            max_login_attempts: parseInt(document.getElementById('set-attempts')?.value || '5', 10)
-        }
-    };
-    try {
-        const res = await apiFetch('/api/settings', {
-            method: 'POST',
-            body: JSON.stringify(payload)
-        });
-        if (res.ok) {
-            alert('✅ Sicurezza salvata.');
-            await loadSettingsView();
-        }
-    } catch (e) {}
-}
-
-async function toggleIntegration(id) {
-    const integration = (settingsState?.settings?.integrations || []).find(i => i.id === id);
-    if (!integration) return;
-    try {
-        const res = await apiFetch('/api/settings/integrations/update', {
-            method: 'POST',
-            body: JSON.stringify({ id, connected: !integration.connected })
-        });
-        if (res.ok) await loadSettingsView();
-    } catch (e) {}
-}
-
-function openPasswordModal() {
-    const modal = document.getElementById('modal-change-password');
-    if (!modal) return;
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
-}
-function closePasswordModal() {
-    const modal = document.getElementById('modal-change-password');
-    if (!modal) return;
-    modal.classList.add('hidden');
-    modal.classList.remove('flex');
-}
-async function submitPasswordChange() {
-    const current = document.getElementById('pwd-current').value;
-    const next = document.getElementById('pwd-new').value;
-    const confirmPwd = document.getElementById('pwd-confirm').value;
-    if (next !== confirmPwd) {
-        alert('❌ Le nuove password non coincidono.');
+async function openChangePasswordPrompt() {
+    const currentPassword = prompt('Inserisci la password attuale:');
+    if (!currentPassword) return;
+    const newPassword = prompt('Inserisci la nuova password (minimo 6 caratteri):');
+    if (!newPassword) return;
+    if (newPassword.length < 6) {
+        alert('La nuova password deve contenere almeno 6 caratteri.');
         return;
     }
     try {
         const res = await apiFetch('/api/settings/password', {
             method: 'POST',
-            body: JSON.stringify({ current_password: current, new_password: next })
+            body: JSON.stringify({ current_password: currentPassword, new_password: newPassword })
         });
         const data = await res.json();
-        if (res.ok) {
-            alert(`✅ ${data.message}`);
-            closePasswordModal();
+        if (res && res.ok) {
+            alert(`✅ ${data.message || 'Password aggiornata con successo.'}`);
         } else {
-            alert(`❌ ${data.detail || data.message}`);
+            alert(`❌ ${data.detail || data.message || 'Errore cambio password.'}`);
         }
     } catch (e) {
-        alert('❌ Errore di connessione.');
+        console.error('Errore cambio password:', e);
+        alert('❌ Errore di connessione durante il cambio password.');
     }
 }
 
-function openIntegrationModal() {
-    const modal = document.getElementById('modal-integration');
-    if (!modal) return;
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
+async function triggerSettingsBackupNow() {
+    try {
+        const res = await apiFetch('/api/settings/backup-now', { method: 'POST' });
+        const data = await res.json();
+        if (res.ok && data.status === 'success') {
+            alert(`✅ ${data.message}`);
+            await loadSettingsView();
+        } else {
+            alert(`❌ ${data.detail || data.message || 'Backup non riuscito.'}`);
+        }
+    } catch (e) {
+        alert('❌ Errore di connessione durante il backup.');
+    }
 }
-function closeIntegrationModal() {
-    const modal = document.getElementById('modal-integration');
-    if (!modal) return;
-    modal.classList.add('hidden');
-    modal.classList.remove('flex');
+
+async function saveSettingsChanges() {
+    captureSettingsFormInputs();
+    const saveBtn = document.getElementById('btn-settings-save');
+    const originalHtml = saveBtn ? saveBtn.innerHTML : '';
+
+    if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Salvataggio...</span>';
+    }
+
+    const payload = {
+        profile: {
+            first_name: settingsState.profile.firstName,
+            last_name: settingsState.profile.lastName,
+            email: settingsState.profile.email
+        },
+        appearance: {
+            theme: settingsState.quick.darkTheme ? 'dark' : 'light',
+            accent: settingsState.appearance.accentColor,
+            compact_ui: Boolean(settingsState.appearance.compactSidebar)
+        },
+        company: {
+            name: settingsState.company.name,
+            vat: settingsState.company.vat,
+            hub_domain: settingsState.company.website,
+            support_email: settingsState.company.supportEmail
+        },
+        locale: {
+            language: settingsState.localization.language,
+            timezone: settingsState.localization.timezone,
+            date_format: settingsState.localization.dateFormat
+        },
+        security: {
+            enforce_2fa: Boolean(settingsState.security.twoFactorEnabled),
+            session_timeout_min: Number(settingsState.security.sessionTimeoutMinutes) || 120,
+            ip_allowlist: settingsState.security.ipWhitelist
+        },
+        quick: {
+            maintenance_mode: Boolean(settingsState.quick.maintenanceMode),
+            system_logging: Boolean(settingsState.quick.systemLog),
+            auto_config_backup: Boolean(settingsState.quick.autoBackup),
+            email_notifications: Boolean(settingsState.quick.emailNotifications),
+            dark_theme: Boolean(settingsState.quick.darkTheme)
+        },
+        integrations: (settingsState.services || []).map(s => ({
+            id: s.key,
+            connected: Boolean(s.connected)
+        }))
+    };
+
+    try {
+        const res = await apiFetch('/api/settings', {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        });
+        if (res && res.ok) {
+            const data = await res.json();
+            settingsState = hydrateSettingsFromBackend(data);
+        }
+        applyThemeMode(settingsState.quick.darkTheme);
+        settingsSnapshot = cloneSettings(settingsState);
+        renderSettingsAll();
+
+        if (saveBtn) {
+            saveBtn.innerHTML = res && res.ok
+                ? '<i class="fa-solid fa-check"></i><span>Salvato!</span>'
+                : '<i class="fa-solid fa-check"></i><span>Aggiornato</span>';
+        }
+    } catch (err) {
+        console.error('Errore salvataggio impostazioni:', err);
+        settingsSnapshot = cloneSettings(settingsState);
+    } finally {
+        if (saveBtn) {
+            setTimeout(() => {
+                saveBtn.disabled = false;
+                saveBtn.innerHTML = originalHtml;
+            }, 1200);
+        }
+    }
 }
-function saveIntegrationModal() {
-    closeIntegrationModal();
+
+function bindSettingsFooterButtons() {
+    const cancelBtn = document.getElementById('btn-settings-cancel');
+    const saveBtn = document.getElementById('btn-settings-save');
+
+    if (cancelBtn && !cancelBtn.dataset.bound) {
+        cancelBtn.dataset.bound = '1';
+        cancelBtn.addEventListener('click', () => {
+            settingsState = cloneSettings(settingsSnapshot);
+            applyThemeMode(settingsState.quick.darkTheme);
+            renderSettingsAll();
+        });
+    }
+
+    if (saveBtn && !saveBtn.dataset.bound) {
+        saveBtn.dataset.bound = '1';
+        saveBtn.addEventListener('click', saveSettingsChanges);
+    }
 }
 
 // ================================================================
