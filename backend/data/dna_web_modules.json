@@ -1,5 +1,5 @@
 {
-  "updated_at": "11/12/2026 23:14",
+  "updated_at": "11/12/2026 23:17",
   "analytics": {
     "kpis": {
       "visitors_today": "1.245",
@@ -25,7 +25,7 @@
         "avg_time": "3m 42s",
         "trend": "↑ +12%",
         "trend_ok": true,
-        "updated": "11/12/2026 23:14",
+        "updated": "11/12/2026 23:17",
         "panel_visitors": "1.245",
         "panel_sessions": "1.892",
         "panel_pageviews": "5.438",
@@ -105,7 +105,7 @@
         "avg_time": "2m 58s",
         "trend": "↗ +8%",
         "trend_ok": true,
-        "updated": "11/12/2026 23:14",
+        "updated": "11/12/2026 23:17",
         "panel_visitors": "217",
         "panel_sessions": "331",
         "panel_pageviews": "987",
@@ -185,7 +185,7 @@
         "avg_time": "2m 37s",
         "trend": "↑ +15%",
         "trend_ok": true,
-        "updated": "11/12/2026 23:14",
+        "updated": "11/12/2026 23:17",
         "panel_visitors": "145",
         "panel_sessions": "268",
         "panel_pageviews": "702",
@@ -265,7 +265,7 @@
         "avg_time": "2m 11s",
         "trend": "↓ -6%",
         "trend_ok": false,
-        "updated": "11/12/2026 23:14",
+        "updated": "11/12/2026 23:17",
         "panel_visitors": "91",
         "panel_sessions": "157",
         "panel_pageviews": "684",
@@ -346,10 +346,10 @@
         "speed": 92,
         "mobile": 89,
         "desktop": 95,
-        "load_time": "1.2 s",
-        "load_detail": "1.2 secondi",
+        "load_time": "0.5 s",
+        "load_detail": "0.5 secondi (latenza 45 ms)",
         "trend": "up",
-        "last_check": "11/12/2026 23:14",
+        "last_check": "11/12/2026 23:17",
         "stability": "Ottima",
         "responsiveness": "Ottima",
         "fcp": "0.8 s",
@@ -371,7 +371,7 @@
             "badge_cls": "warn"
           }
         ],
-        "latency_ms": 232
+        "latency_ms": 45
       },
       {
         "id": "dna-hub",
@@ -383,10 +383,10 @@
         "speed": 94,
         "mobile": 91,
         "desktop": 97,
-        "load_time": "0.9 s",
-        "load_detail": "0.9 secondi",
+        "load_time": "0.4 s",
+        "load_detail": "0.4 secondi (latenza 17 ms)",
         "trend": "up",
-        "last_check": "11/12/2026 23:14",
+        "last_check": "11/12/2026 23:17",
         "stability": "Ottima",
         "responsiveness": "Ottima",
         "fcp": "0.6 s",
@@ -408,7 +408,7 @@
             "badge_cls": "ok"
           }
         ],
-        "latency_ms": 30
+        "latency_ms": 17
       },
       {
         "id": "archivio-libri",
@@ -420,10 +420,10 @@
         "speed": 85,
         "mobile": 81,
         "desktop": 90,
-        "load_time": "1.8 s",
-        "load_detail": "1.8 secondi",
+        "load_time": "0.4 s",
+        "load_detail": "0.4 secondi (latenza 17 ms)",
         "trend": "up",
-        "last_check": "11/12/2026 23:14",
+        "last_check": "11/12/2026 23:17",
         "stability": "Buona",
         "responsiveness": "Ottima",
         "fcp": "1.1 s",
@@ -445,7 +445,7 @@
             "badge_cls": "warn"
           }
         ],
-        "latency_ms": 31
+        "latency_ms": 17
       },
       {
         "id": "la-pompeiana-2",
@@ -457,10 +457,10 @@
         "speed": 78,
         "mobile": 75,
         "desktop": 82,
-        "load_time": "2.3 s",
-        "load_detail": "2.3 secondi",
+        "load_time": "0.4 s",
+        "load_detail": "0.4 secondi (latenza 17 ms)",
         "trend": "down",
-        "last_check": "11/12/2026 23:14",
+        "last_check": "11/12/2026 23:17",
         "stability": "Da migliorare",
         "responsiveness": "Buona",
         "fcp": "1.5 s",
@@ -482,7 +482,7 @@
             "badge_cls": "warn"
           }
         ],
-        "latency_ms": 26
+        "latency_ms": 17
       },
       {
         "id": "area-clienti",
@@ -497,7 +497,7 @@
         "load_time": "1.3 s",
         "load_detail": "1.3 secondi",
         "trend": "up",
-        "last_check": "11/12/2026 23:14",
+        "last_check": "11/12/2026 23:17",
         "stability": "Ottima",
         "responsiveness": "Ottima",
         "fcp": "0.8 s",
@@ -530,10 +530,10 @@
         "speed": 95,
         "mobile": 92,
         "desktop": 98,
-        "load_time": "0.8 s",
-        "load_detail": "0.8 secondi",
+        "load_time": "0.5 s",
+        "load_detail": "0.5 secondi (latenza 54 ms)",
         "trend": "up",
-        "last_check": "11/12/2026 23:14",
+        "last_check": "11/12/2026 23:17",
         "stability": "Ottima",
         "responsiveness": "Ottima",
         "fcp": "0.5 s",
@@ -555,7 +555,7 @@
             "badge_cls": "ok"
           }
         ],
-        "latency_ms": 71
+        "latency_ms": 54
       },
       {
         "id": "cdn-assets",
@@ -570,7 +570,7 @@
         "load_time": "0.5 s",
         "load_detail": "0.5 secondi",
         "trend": "up",
-        "last_check": "11/12/2026 23:14",
+        "last_check": "11/12/2026 23:17",
         "stability": "Ottima",
         "responsiveness": "Ottima",
         "fcp": "0.3 s",
@@ -606,7 +606,7 @@
         "load_time": "1.0 s",
         "load_detail": "1.0 secondi",
         "trend": "up",
-        "last_check": "11/12/2026 23:14",
+        "last_check": "11/12/2026 23:17",
         "stability": "Ottima",
         "responsiveness": "Ottima",
         "fcp": "0.7 s",
@@ -752,6 +752,12 @@
       },
       {
         "type": "ok",
+        "title": "Scansione live completata",
+        "sub": "Controllati 8 host reali (HTTP/TLS/latenza).",
+        "time": "Adesso"
+      },
+      {
+        "type": "ok",
         "title": "SSL verificato",
         "sub": "dnainformatica.com – Certificato valido.",
         "time": "Oggi, 10:24"
@@ -773,6 +779,14 @@
         "title": "Controllo sicurezza completato",
         "sub": "Scansione pianificata su tutti i siti.",
         "time": "Ieri, 08:00"
+      }
+    ],
+    "alerts": [
+      {
+        "level": "crit",
+        "badge": "Critico",
+        "title": "Backup non attivo",
+        "desc": "Nessun backup configurato per lapompeiana2.it."
       }
     ]
   },

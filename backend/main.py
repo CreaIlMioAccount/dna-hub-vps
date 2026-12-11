@@ -700,6 +700,9 @@ def refresh_modules(payload: dict = Body(default={})):
             pr = get_probe(host)
             if pr["latency_ms"] is not None:
                 s["latency_ms"] = pr["latency_ms"]
+                est_sec = round(max(0.35, min(4.5, (pr["latency_ms"] / 1000.0) * 3.2 + 0.35)), 1)
+                s["load_time"] = f"{est_sec} s"
+                s["load_detail"] = f"{est_sec} secondi (latenza {pr['latency_ms']} ms)"
             if not pr["reachable"] and s.get("status") == "Online":
                 s["status"] = "Degradato"
 
@@ -714,10 +717,27 @@ def refresh_modules(payload: dict = Body(default={})):
                 s["ssl_ok"] = pr["ssl_valid"]
 
     if sec_sites:
+        generated_alerts = []
+        for s in sec_sites:
+            days = s.get("ssl_days", 90)
+            dom = s.get("domain", s.get("name", ""))
+            if isinstance(days, (int, float)) and days <= 20:
+                generated_alerts.append({
+                    "level": "warn",
+                    "badge": f"{int(days)} giorni",
+                    "title": "SSL in scadenza",
+                    "desc": f"Il certificato di {dom} scade tra {int(days)} giorni."
+                })
+            if not s.get("backup_ok"):
+                generated_alerts.append({
+                    "level": "crit",
+                    "badge": "Critico",
+                    "title": "Backup non attivo",
+                    "desc": f"Nessun backup configurato per {dom}."
+                })
+        sec["alerts"] = generated_alerts
         sec["backups_active"] = sum(1 for s in sec_sites if s.get("backup_ok"))
-        sec["alerts_count"] = sum(
-            1 for s in sec_sites if (not s.get("backup_ok")) or (s.get("ssl_days", 90) <= 20)
-        )
+        sec["alerts_count"] = len(generated_alerts)
         sec["score"] = round(
             sum(s.get("protection", 90) for s in sec_sites) / max(1, len(sec_sites))
         )
