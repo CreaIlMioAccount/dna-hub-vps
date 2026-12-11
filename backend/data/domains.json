@@ -40,7 +40,7 @@
         "DNA Web",
         "JSON / DB"
       ],
-      "last_check": "11/12/2026 23:22"
+      "last_check": "11/12/2026 23:27"
     },
     {
       "id": 2,
@@ -72,7 +72,7 @@
         "DNA Hub (:8000)",
         "Backend"
       ],
-      "last_check": "11/12/2026 23:22"
+      "last_check": "11/12/2026 23:27"
     },
     {
       "id": 3,
@@ -104,10 +104,16 @@
         "DNA Web (:8002)",
         "Data Store"
       ],
-      "last_check": "11/12/2026 23:22"
+      "last_check": "11/12/2026 23:27"
     }
   ],
   "activities": [
+    {
+      "title": "Allineamento domini da scansione live",
+      "target": "8 host verificati",
+      "time": "Adesso",
+      "kind": "ok"
+    },
     {
       "title": "Allineamento domini da scansione live",
       "target": "8 host verificati",

@@ -2349,8 +2349,24 @@ function generateNewAiInsights() {
   render();
 }
 
-function triggerAiAction(label) {
-  state.aiFeedback = `Azione "${label}" avviata in coda di analisi.`;
+async function triggerAiAction(label) {
+  state.aiFeedback = `Invio azione "${label}"...`;
+  render();
+  try {
+    const res = await fetch("/api/ai-insights/action", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ label })
+    });
+    const data = await res.json();
+    if (res.ok && data && data.status === "ok") {
+      state.aiFeedback = `Azione "${data.label || label}" registrata (${data.at || "ora"}).`;
+    } else {
+      state.aiFeedback = `Azione "${label}" avviata in locale (risposta server non confermata).`;
+    }
+  } catch (err) {
+    state.aiFeedback = `Azione "${label}" avviata in locale (errore di rete verso l'API).`;
+  }
   render();
 }
 

@@ -1,5 +1,5 @@
 {
-  "updated_at": "11/12/2026 23:22",
+  "updated_at": "11/12/2026 23:27",
   "analytics": {
     "kpis": {
       "visitors_today": "1.245",
@@ -25,7 +25,7 @@
         "avg_time": "3m 42s",
         "trend": "↑ +12%",
         "trend_ok": true,
-        "updated": "11/12/2026 23:22",
+        "updated": "11/12/2026 23:27",
         "panel_visitors": "1.245",
         "panel_sessions": "1.892",
         "panel_pageviews": "5.438",
@@ -105,7 +105,7 @@
         "avg_time": "2m 58s",
         "trend": "↗ +8%",
         "trend_ok": true,
-        "updated": "11/12/2026 23:22",
+        "updated": "11/12/2026 23:27",
         "panel_visitors": "217",
         "panel_sessions": "331",
         "panel_pageviews": "987",
@@ -185,7 +185,7 @@
         "avg_time": "2m 37s",
         "trend": "↑ +15%",
         "trend_ok": true,
-        "updated": "11/12/2026 23:22",
+        "updated": "11/12/2026 23:27",
         "panel_visitors": "145",
         "panel_sessions": "268",
         "panel_pageviews": "702",
@@ -265,7 +265,7 @@
         "avg_time": "2m 11s",
         "trend": "↓ -6%",
         "trend_ok": false,
-        "updated": "11/12/2026 23:22",
+        "updated": "11/12/2026 23:27",
         "panel_visitors": "91",
         "panel_sessions": "157",
         "panel_pageviews": "684",
@@ -347,9 +347,9 @@
         "mobile": 89,
         "desktop": 95,
         "load_time": "0.5 s",
-        "load_detail": "0.5 secondi (latenza 56 ms)",
+        "load_detail": "0.5 secondi (latenza 60 ms)",
         "trend": "up",
-        "last_check": "11/12/2026 23:22",
+        "last_check": "11/12/2026 23:27",
         "stability": "Ottima",
         "responsiveness": "Ottima",
         "fcp": "0.8 s",
@@ -371,7 +371,7 @@
             "badge_cls": "warn"
           }
         ],
-        "latency_ms": 56
+        "latency_ms": 60
       },
       {
         "id": "dna-hub",
@@ -384,9 +384,9 @@
         "mobile": 91,
         "desktop": 97,
         "load_time": "0.4 s",
-        "load_detail": "0.4 secondi (latenza 20 ms)",
+        "load_detail": "0.4 secondi (latenza 21 ms)",
         "trend": "up",
-        "last_check": "11/12/2026 23:22",
+        "last_check": "11/12/2026 23:27",
         "stability": "Ottima",
         "responsiveness": "Ottima",
         "fcp": "0.6 s",
@@ -408,7 +408,7 @@
             "badge_cls": "ok"
           }
         ],
-        "latency_ms": 20
+        "latency_ms": 21
       },
       {
         "id": "archivio-libri",
@@ -421,9 +421,9 @@
         "mobile": 81,
         "desktop": 90,
         "load_time": "0.4 s",
-        "load_detail": "0.4 secondi (latenza 23 ms)",
+        "load_detail": "0.4 secondi (latenza 22 ms)",
         "trend": "up",
-        "last_check": "11/12/2026 23:22",
+        "last_check": "11/12/2026 23:27",
         "stability": "Buona",
         "responsiveness": "Ottima",
         "fcp": "1.1 s",
@@ -445,7 +445,7 @@
             "badge_cls": "warn"
           }
         ],
-        "latency_ms": 23
+        "latency_ms": 22
       },
       {
         "id": "la-pompeiana-2",
@@ -458,9 +458,9 @@
         "mobile": 75,
         "desktop": 82,
         "load_time": "0.4 s",
-        "load_detail": "0.4 secondi (latenza 22 ms)",
+        "load_detail": "0.4 secondi (latenza 21 ms)",
         "trend": "down",
-        "last_check": "11/12/2026 23:22",
+        "last_check": "11/12/2026 23:27",
         "stability": "Da migliorare",
         "responsiveness": "Buona",
         "fcp": "1.5 s",
@@ -482,7 +482,7 @@
             "badge_cls": "warn"
           }
         ],
-        "latency_ms": 22
+        "latency_ms": 21
       },
       {
         "id": "area-clienti",
@@ -497,7 +497,7 @@
         "load_time": "1.3 s",
         "load_detail": "1.3 secondi",
         "trend": "up",
-        "last_check": "11/12/2026 23:22",
+        "last_check": "11/12/2026 23:27",
         "stability": "Ottima",
         "responsiveness": "Ottima",
         "fcp": "0.8 s",
@@ -530,10 +530,10 @@
         "speed": 95,
         "mobile": 92,
         "desktop": 98,
-        "load_time": "0.6 s",
-        "load_detail": "0.6 secondi (latenza 88 ms)",
+        "load_time": "0.4 s",
+        "load_detail": "0.4 secondi (latenza 26 ms)",
         "trend": "up",
-        "last_check": "11/12/2026 23:22",
+        "last_check": "11/12/2026 23:27",
         "stability": "Ottima",
         "responsiveness": "Ottima",
         "fcp": "0.5 s",
@@ -555,7 +555,7 @@
             "badge_cls": "ok"
           }
         ],
-        "latency_ms": 88
+        "latency_ms": 26
       },
       {
         "id": "cdn-assets",
@@ -570,7 +570,7 @@
         "load_time": "0.5 s",
         "load_detail": "0.5 secondi",
         "trend": "up",
-        "last_check": "11/12/2026 23:22",
+        "last_check": "11/12/2026 23:27",
         "stability": "Ottima",
         "responsiveness": "Ottima",
         "fcp": "0.3 s",
@@ -606,7 +606,7 @@
         "load_time": "1.0 s",
         "load_detail": "1.0 secondi",
         "trend": "up",
-        "last_check": "11/12/2026 23:22",
+        "last_check": "11/12/2026 23:27",
         "stability": "Ottima",
         "responsiveness": "Ottima",
         "fcp": "0.7 s",
@@ -764,6 +764,12 @@
       },
       {
         "type": "ok",
+        "title": "Scansione live completata",
+        "sub": "Controllati 8 host reali (HTTP/TLS/latenza).",
+        "time": "Adesso"
+      },
+      {
+        "type": "ok",
         "title": "SSL verificato",
         "sub": "dnainformatica.com – Certificato valido.",
         "time": "Oggi, 10:24"
@@ -773,12 +779,6 @@
         "title": "Backup completato",
         "sub": "hub.dnainformatica.com – Backup automatico.",
         "time": "Oggi, 07:30"
-      },
-      {
-        "type": "info",
-        "title": "Record DNS aggiornato",
-        "sub": "archivio-libri.dnainformatica.com – Configurazione aggiornata.",
-        "time": "Ieri, 18:12"
       }
     ],
     "alerts": [
@@ -798,6 +798,10 @@
     "growth_monthly": "+2,3%"
   },
   "ai_logs": [
+    {
+      "label": "Check live: 8 host (21-60 ms), avvisi sicurezza: 1",
+      "at": "11/12/2026 23:27"
+    },
     {
       "label": "Check live: 8 host (20-88 ms), avvisi sicurezza: 1",
       "at": "11/12/2026 23:22"
