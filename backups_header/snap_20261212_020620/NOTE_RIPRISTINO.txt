@@ -1,0 +1,8 @@
+Data snapshot: Sat Dec 12 02:06:27 CET 2026
+Servizi: dna_hub (8000), dna_web (8002)
+Per ripristinare questo snapshot:
+  cp -a "/var/www/sala_di_controllo/backups_header/snap_20261212_020620/header.html" /var/www/sala_di_controllo/dna_hub/frontend/header.html
+  cp -a "/var/www/sala_di_controllo/backups_header/snap_20261212_020620/ux-enhancements.js" /var/www/sala_di_controllo/dna_hub/frontend/js/ux-enhancements.js
+  cp -a "/var/www/sala_di_controllo/backups_header/snap_20261212_020620/dna-web-menu.js" /var/www/sala_di_controllo/dna_hub/frontend/js/dna-web-menu.js
+  cp -a "/var/www/sala_di_controllo/backups_header/snap_20261212_020620/app.js" /var/www/sala_di_controllo/dna_hub/frontend/js/app.js
+  cp -a "/var/www/sala_di_controllo/backups_header/snap_20261212_020620/dna_web_app.js" /var/www/sala_di_controllo/dna_web/frontend/js/app.js
