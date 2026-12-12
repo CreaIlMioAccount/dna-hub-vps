@@ -327,3 +327,54 @@ body.no-animations *::after {
   transition: none !important;
   animation: none !important;
 }
+
+
+html[data-theme="light"],
+html[data-theme="light"] body {
+  background: #f4f7fb !important;
+  color: #0f172a !important;
+}
+
+
+/* === LIGHT MODE OVERRIDES FOR DNA HUB EMBED & STANDALONE === */
+html[data-theme="light"],
+html[data-theme="light"] body {
+  background: #f4f7fb !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .topbar,
+html[data-theme="light"] .sidebar,
+html[data-theme="light"] .card,
+html[data-theme="light"] .panel,
+html[data-theme="light"] .kpi-card,
+html[data-theme="light"] .detail-panel,
+html[data-theme="light"] .table-wrap,
+html[data-theme="light"] table,
+html[data-theme="light"] tr,
+html[data-theme="light"] th,
+html[data-theme="light"] td {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #dbe3ee !important;
+}
+
+html[data-theme="light"] .muted,
+html[data-theme="light"] .brand-sub,
+html[data-theme="light"] .user-pill,
+html[data-theme="light"] th {
+  color: #475569 !important;
+}
+
+html[data-theme="light"] tr:hover td,
+html[data-theme="light"] .nav-item:hover {
+  background-color: #f1f5f9 !important;
+}
+
+html[data-theme="light"] input,
+html[data-theme="light"] select,
+html[data-theme="light"] textarea {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}

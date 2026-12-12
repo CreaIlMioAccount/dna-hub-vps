@@ -2800,6 +2800,9 @@ function applyHubTheme(themeObj) {
   const mode = themeObj.theme === "light" ? "light" : "dark";
   document.documentElement.dataset.theme = mode;
   document.documentElement.dataset.hubTheme = mode;
+  if (document.body) {
+    document.body.classList.toggle("theme-light", mode === "light");
+  }
 
   const accents = {
     emerald: { main: "#10b981", soft: "rgba(16, 185, 129, 0.16)" },
@@ -2828,9 +2831,7 @@ async function syncFromHub() {
     if (!res.ok) return;
     const hubData = await res.json();
     state.hubSync = hubData;
-    if (hubData && hubData.theme) {
-      applyHubTheme(hubData.theme);
-    }
+    // Il tema è event-driven (postMessage), non polling: rimosso applyHubTheme qui
     const extra = Array.isArray(hubData?.domains_from_hub) ? hubData.domains_from_hub : (Array.isArray(hubData?.projects) ? hubData.projects : []);
     if (Array.isArray(state.domains) && hubData?.hub_reachable !== false) {
       const hubDomSet = new Set(extra.map(x => (x.domain || "").toLowerCase()).filter(Boolean));
@@ -2869,17 +2870,53 @@ async function syncFromHub() {
   }
 }
 
+// Applica subito il tema salvato per evitare flash scuro all'avvio
+try {
+  const savedTheme = localStorage.getItem("dna_hub_theme");
+  if (savedTheme) {
+    applyHubTheme({
+      theme: savedTheme === "light" ? "light" : "dark",
+      accent: localStorage.getItem("dna_hub_accent") || "gold"
+    });
+  }
+} catch (e) {}
+
 syncFromHub();
 
 if (!window.__dnaHubPollStarted) {
 window.__dnaHubPollStarted = true;
 setInterval(() => {
 if (typeof syncFromHub === "function") syncFromHub();
-}, 1500);
+}, 4000);
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && typeof syncFromHub === "function") syncFromHub();
 });
 window.addEventListener("focus", () => {
   if (typeof syncFromHub === "function") syncFromHub();
 });
+}
+
+
+let __lastParentTheme = null;
+let __lastParentThemeAt = 0;
+
+let __appliedThemeSig = "";
+window.addEventListener("message", (ev) => {
+  const data = ev?.data;
+  if (!data || data.type !== "dna-hub-theme") return;
+  const nextTheme = { theme: data.theme === "light" ? "light" : "dark", accent: data.accent || "gold" };
+  const sig = `${nextTheme.theme}|${nextTheme.accent}`;
+  const prevTheme = __lastParentTheme;
+  __lastParentTheme = nextTheme;
+  __lastParentThemeAt = Date.now();
+  const changed = !prevTheme || prevTheme.theme !== nextTheme.theme || prevTheme.accent !== nextTheme.accent || data.force === true;
+  if (!changed && __appliedThemeSig === sig) return;
+  __appliedThemeSig = sig;
+  if (typeof applyHubTheme === "function") {
+    applyHubTheme(nextTheme);
+  }
+  // Nessun render(): il tema è solo CSS, non ricostruisce il DOM
+});
+if (window.parent && window.parent !== window) {
+  try { window.parent.postMessage({ type: "dna-web-ready" }, "*"); } catch (e) {}
 }
