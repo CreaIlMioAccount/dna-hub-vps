@@ -94,10 +94,71 @@ function getSelectedDomain() {
   return state.domains.find(d => d.id === state.selectedId) || state.domains[0] || null;
 }
 
+
+const DNA_WEB_INFO_TEXTS = {
+  "DNA Web": "Suite integrata per monitorare domini, certificati SSL, SEO, analytics, performance, sicurezza e attività social.",
+  "Dashboard": "Panoramica generale di domini, stato SSL, traffico, SEO, performance e alert principali.",
+  "Domini": "Elenco domini registrati e configurati, stato online/offline, scadenze, provider e dettagli DNS/SSL.",
+  "SEO": "Analisi indicizzazione, punteggio SEO, criticità on-page e parole chiave monitorate.",
+  "Analytics": "Metriche di traffico web, visitatori, sessioni, pagine viste, dispositivi e provenienza.",
+  "Performance": "Tempi di caricamento, velocità media, stato siti e interventi consigliati sulle risorse.",
+  "Sicurezza": "Livello di protezione, validità SSL, stato backup, configurazione DNS e avvisi critici.",
+  "Social": "Andamento follower, engagement e prestazioni dei canali e post monitorati.",
+  "AI Insights": "Sintesi e raccomandazioni operative su traffico, SEO, prestazioni e scadenze."
+};
+
+function renderInfoSvg(label, customDesc) {
+  const desc = customDesc || DNA_WEB_INFO_TEXTS[label] || ("Informazioni sulla sezione " + label + " di DNA Web.");
+  const attrTitle = String(label).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  const attrDesc = String(desc).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  return `<button type="button" class="dna-info-btn" title="Informazioni su ${attrTitle}" aria-label="Informazioni su ${attrTitle}" data-info-title="${attrTitle}" data-info-desc="${attrDesc}" onclick="event.stopPropagation(); window.openDnaWebInfoModal(this)"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.6"/><path d="M10 9v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="10" cy="6.2" r="1.05" fill="currentColor"/></svg></button>`;
+}
+
+function ensureDnaWebInfoModal() {
+  let backdrop = document.getElementById("dna-web-info-backdrop");
+  if (backdrop) return backdrop;
+  backdrop = document.createElement("div");
+  backdrop.id = "dna-web-info-backdrop";
+  backdrop.className = "dna-info-backdrop";
+  backdrop.innerHTML = `
+    <div class="dna-info-card" role="dialog" aria-modal="true" aria-labelledby="dna-web-info-title">
+      <div class="dna-info-card-head">
+        <div class="dna-info-card-title" id="dna-web-info-title"></div>
+        <button type="button" class="dna-info-close" id="dna-web-info-close">Chiudi</button>
+      </div>
+      <div class="dna-info-card-body" id="dna-web-info-desc"></div>
+    </div>
+  `;
+  backdrop.addEventListener("click", (ev) => {
+    if (ev.target === backdrop) closeDnaWebInfoModal();
+  });
+  document.body.appendChild(backdrop);
+  document.getElementById("dna-web-info-close").addEventListener("click", closeDnaWebInfoModal);
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") closeDnaWebInfoModal();
+  });
+  return backdrop;
+}
+
+window.openDnaWebInfoModal = function(btn) {
+  if (!btn) return;
+  const backdrop = ensureDnaWebInfoModal();
+  const titleEl = document.getElementById("dna-web-info-title");
+  const descEl = document.getElementById("dna-web-info-desc");
+  if (titleEl) titleEl.textContent = btn.getAttribute("data-info-title") || "Informazioni";
+  if (descEl) descEl.textContent = btn.getAttribute("data-info-desc") || "";
+  backdrop.classList.add("open");
+};
+
+function closeDnaWebInfoModal() {
+  const backdrop = document.getElementById("dna-web-info-backdrop");
+  if (backdrop) backdrop.classList.remove("open");
+}
+
 function renderTopTabs() {
   return TABS.map(t => `
     <button class="tab-btn ${state.activeSection === t.id ? "active" : ""}" onclick="selectSection('${t.id}')">
-      ${t.label}
+      <span>${t.label}</span>${renderInfoSvg(t.label)}
     </button>
   `).join("");
 }
@@ -602,7 +663,7 @@ const rowsHtml = sortedPerf.map(s => {
 
   return `
     <div class="section-banner">
-      <h2>📊 SEO</h2>
+      <h2>📊 SEO ${renderInfoSvg("SEO")}</h2>
       <p>Analisi SEO, indicizzazione, keyword e criticità per tutti i siti web gestiti.</p>
     </div>
 
@@ -977,7 +1038,7 @@ function renderAnalyticsSection() {
 
   return `
     <div class="section-banner">
-      <h2>📊 Analytics</h2>
+      <h2>📊 Analytics ${renderInfoSvg("Analytics")}</h2>
       <p>Analisi del traffico, del comportamento degli utenti e delle performance dei siti web.</p>
     </div>
 
@@ -1406,7 +1467,7 @@ const rowsHtml = sortedPerf.map(s => {
 
   return `
     <div class="section-banner">
-      <h2>⚡ Performance</h2>
+      <h2>⚡ Performance ${renderInfoSvg("Performance")}</h2>
       <p>Velocità, tempi di caricamento ed esperienza utente dei tuoi siti web.</p>
     </div>
 
@@ -1678,7 +1739,7 @@ function renderSicurezzaSection() {
 
   return `
     <div class="section-banner">
-      <h2>🛡️ Sicurezza</h2>
+      <h2>🛡️ Sicurezza ${renderInfoSvg("Sicurezza")}</h2>
       <p>Controllo completo della protezione, certificati, backup e stato dei tuoi siti.</p>
     </div>
 
@@ -2004,7 +2065,7 @@ function renderSocialSection() {
 
   return `
     <div class="section-banner">
-      <h2>📣 Social</h2>
+      <h2>📣 Social ${renderInfoSvg("Social")}</h2>
       <p>Monitoraggio e analisi dei canali social, crescita, engagement e contenuti.</p>
     </div>
 
@@ -2387,7 +2448,7 @@ function renderAiInsightsSection() {
 
   return `
     <div class="section-banner">
-      <h2>✨ AI Insights</h2>
+      <h2>✨ AI Insights ${renderInfoSvg("AI Insights")}</h2>
       <p>Analisi intelligente, suggerimenti e opportunità per migliorare la presenza online.</p>
     </div>
 
@@ -2570,14 +2631,14 @@ function renderDnaWebDashboard() {
 
   return `
     <div class="section-banner">
-      <h2>🧭 Dashboard DNA WEB</h2>
+      <h2>🧭 Dashboard DNA WEB ${renderInfoSvg("Dashboard")}</h2>
       <p>Panoramica unificata di Domini, SEO e voci future di DNA Web.</p>
     </div>
 
     <div style="display:flex;flex-direction:column;gap:28px;">
       <section>
         <div class="section-banner" style="margin-bottom:12px">
-          <h3>🌐 Domini</h3>
+          <h3>🌐 Domini ${renderInfoSvg("Domini")}</h3>
           <p>Gestione centralizzata dei domini, provider, DNS, certificati SSL e stato dei siti web.</p>
         </div>
         ${renderKpis()}
@@ -2614,7 +2675,7 @@ function renderDnaWebDashboard() {
 
       <section style="padding-top:16px;border-top:1px solid var(--border);">
         <div class="section-banner" style="margin-bottom:12px">
-          <h3>🚀 Voci Future</h3>
+          <h3>🚀 Voci Future ${renderInfoSvg("Voci Future", "Prossimi moduli e funzionalità in sviluppo nella suite DNA Web.")}</h3>
           <p>Prossimi moduli in fase di sviluppo all'interno della suite DNA Web.</p>
         </div>
         <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr))">
@@ -2632,7 +2693,7 @@ function renderSectionBody(activeSection, currentTabObj) {
   if (activeSection === "domini") {
     return `
       <div class="section-banner">
-        <h2>🌐 Domini</h2>
+        <h2>🌐 Domini ${renderInfoSvg("Domini")}</h2>
         <p>Gestione centralizzata dei domini, provider, DNS, certificati SSL e stato dei siti web.</p>
       </div>
       ${renderKpis()}
@@ -2737,7 +2798,7 @@ function render() {
           <div class="module-title-wrap">
             <div class="module-icon">🌐</div>
             <div>
-              <div class="module-title">DNA Web</div>
+              <div class="module-title"><span>DNA Web</span>${renderInfoSvg("DNA Web")}</div>
               <div class="module-desc">Gestione domini, siti, SEO, performance e presenza digitale</div>
             </div>
           </div>

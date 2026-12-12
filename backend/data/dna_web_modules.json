@@ -799,6 +799,14 @@
   },
   "ai_logs": [
     {
+      "label": "Controlla",
+      "at": "12/12/2026 14:44"
+    },
+    {
+      "label": "Visualizza",
+      "at": "12/12/2026 14:44"
+    },
+    {
       "label": "Check live: 8 host (21-60 ms), avvisi sicurezza: 1",
       "at": "11/12/2026 23:27"
     },
