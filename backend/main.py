@@ -1,3 +1,4 @@
+from fastapi import Header
 import json
 import socket
 import ssl
@@ -113,7 +114,7 @@ def list_domains(filter_type: str = "all", q: str = ""):
 
 
 @app.post("/api/domains")
-def add_domain(payload: DomainCreate):
+def add_domain(payload: DomainCreate, x_sync_origin: str | None = Header(default=None)):
     store = load_store()
     domains = store.get("domains", [])
     next_id = max([d.get("id", 0) for d in domains], default=0) + 1
@@ -157,7 +158,7 @@ def add_domain(payload: DomainCreate):
 
 
 @app.delete("/api/domains/{domain_id}")
-def delete_domain(domain_id: int):
+def delete_domain(domain_id: int, x_sync_origin: str | None = Header(default=None)):
     store = load_store()
     domains = store.get("domains", [])
     target = next((d for d in domains if d.get("id") == domain_id), None)
@@ -854,7 +855,8 @@ def _hub_v2_slug(domain_or_id: str) -> str:
     return "".join(ch if ch.isalnum() or ch == "-" else "-" for ch in str(domain_or_id).strip().lower()).strip("-")
 
 
-def _forward_to_hub_v2(method: str, path: str, payload: dict | None = None) -> None:
+def _forward_to_hub_v2(method: str, path: str, payload: dict | None = None, origin: str = "dna_web") -> None:
+    if origin == "dna_hub": return
     url = f"http://127.0.0.1:8000{path}"
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
     headers = (
@@ -918,3 +920,37 @@ def sync_from_dna_hub():
         "projects": projects,
         "domains_from_hub": synced_domains,
     }
+
+# --- BIDI_WEB_SYNC_START ---
+class HubProjectSyncPayload(BaseModel):
+    action: str = "upsert"
+    id: str = ""
+    name: str = ""
+    domain: str = ""
+    status: str = "Online"
+    ssl_status: str = "Attivo"
+    provider: str = "VPS"
+
+@app.post("/api/internal/sync/project")
+def sync_project_to_domain(payload: HubProjectSyncPayload, x_sync_origin: str | None = Header(default=None)):
+    store = load_store()
+    domains = store.get("domains", [])
+    t_slug = _hub_v2_slug(payload.domain or payload.name or payload.id)
+    t_dom = (payload.domain or "").strip().lower()
+    m = lambda d: bool((t_dom and (d.get("domain") or "").strip().lower() == t_dom) or (t_slug and _hub_v2_slug((d.get("domain") or d.get("name") or str(d.get("id", ""))) ) == t_slug))
+    if payload.action == "delete":
+        store["domains"] = [d for d in domains if not m(d)]
+        save_store(store)
+        return {"status": "ok", "action": "delete"}
+    ex = next((d for d in domains if m(d)), None)
+    cd = t_dom or (f"{t_slug}.local" if t_slug else "progetto.local")
+    cn = (payload.name or cd).strip()
+    if ex:
+        ex.update({"name": cn, "domain": cd, "status": payload.status or ex.get("status", "Online")})
+    else:
+        nid = max([d.get("id", 0) for d in domains if isinstance(d.get("id"), int)], default=0) + 1
+        domains.append({"id": nid, "name": cn, "domain": cd, "provider": payload.provider or "VPS", "hosting": "VPS", "vps": "VPS 01", "repo": "", "ssl_valid": True, "ssl_issuer": "Let's Encrypt", "expires_at": "", "days_left": 90, "status": payload.status or "Online", "dns_status": "Attivo", "dns_records": [], "architecture": ["Internet", "DNS", "VPS 01", "Nginx", "DNA Web"]})
+        store["domains"] = domains
+    save_store(store)
+    return {"status": "ok", "action": "upsert", "domain": cd}
+# --- BIDI_WEB_SYNC_END ---
