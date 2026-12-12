@@ -25,7 +25,7 @@
         <!-- Pill Stato VPS + Orologio/Ambiente -->
         <div class="hidden xl:flex items-center gap-2 pl-3 border-l border-[#2a2e3f] text-[11px] text-slate-400 shrink-0">
             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#141722] border border-[#2a2e3f] text-slate-200">
-                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span class="w-2 h-2 rounded-full bg-emerald-400 "></span>
                 <span>VPS Attivo</span>
             </span>
             <span id="dna-header-clock" class="font-mono text-[11px] text-slate-400 px-1.5"></span>
@@ -123,3 +123,63 @@
         </div>
     </div>
 </header>
+<style>
+html[data-theme="light"] #dna-main-header,
+body.theme-light #dna-main-header {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+html[data-theme="light"] #dna-main-header .text-white,
+body.theme-light #dna-main-header .text-white {
+  color: #0f172a !important;
+}
+html[data-theme="light"] #dna-main-header .text-slate-200,
+html[data-theme="light"] #dna-main-header .text-slate-300,
+html[data-theme="light"] #dna-main-header .text-slate-400,
+body.theme-light #dna-main-header .text-slate-200,
+body.theme-light #dna-main-header .text-slate-300,
+body.theme-light #dna-main-header .text-slate-400 {
+  color: #334155 !important;
+}
+html[data-theme="light"] #dna-main-header .bg-\[\#141722\],
+html[data-theme="light"] #dna-main-header .bg-\[\#1f2333\],
+body.theme-light #dna-main-header .bg-\[\#141722\],
+body.theme-light #dna-main-header .bg-\[\#1f2333\] {
+  background-color: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+}
+html[data-theme="light"] #dna-main-header .border-\[\#2a2e3f\],
+body.theme-light #dna-main-header .border-\[\#2a2e3f\] {
+  border-color: #e2e8f0 !important;
+}
+</style>
+
+<style>
+html[data-theme="light"] #sidebar-nav,
+html[data-theme="light"] aside,
+html[data-theme="light"] #dna-web-menu-group,
+body.theme-light #sidebar-nav,
+body.theme-light aside,
+body.theme-light #dna-web-menu-group {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+html[data-theme="light"] #sidebar-nav a,
+html[data-theme="light"] #sidebar-nav button,
+html[data-theme="light"] aside a,
+html[data-theme="light"] aside button,
+body.theme-light #sidebar-nav a,
+body.theme-light #sidebar-nav button,
+body.theme-light aside a,
+body.theme-light aside button {
+  color: #334155 !important;
+}
+html[data-theme="light"] #sidebar-nav .text-white,
+html[data-theme="light"] aside .text-white,
+body.theme-light #sidebar-nav .text-white,
+body.theme-light aside .text-white {
+  color: #0f172a !important;
+}
+</style>

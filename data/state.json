@@ -1,0 +1,42 @@
+{
+  "appearance": {
+    "theme": "dark",
+    "accent": "gold",
+    "compact_ui": false,
+    "animations": true
+  },
+  "projects": [
+    {
+      "id": "lapompeiana2",
+      "name": "La Pompeiana 2",
+      "domain": "lapompeiana2.it",
+      "status": "Online",
+      "ssl_status": "Attivo",
+      "provider": "Aruba Cloud"
+    },
+    {
+      "id": "dna-hub",
+      "name": "DNA Hub",
+      "domain": "hub.dnainformatica.com",
+      "status": "Online",
+      "ssl_status": "Attivo",
+      "provider": "Aruba Cloud"
+    },
+    {
+      "id": "andrea",
+      "name": "andrea",
+      "domain": "sito.net",
+      "status": "Online",
+      "ssl_status": "Attivo",
+      "provider": "Aruba Cloud"
+    },
+    {
+      "id": "peppe",
+      "name": "peppe",
+      "domain": "profumo.it",
+      "status": "Online",
+      "ssl_status": "Attivo",
+      "provider": "Aruba Cloud"
+    }
+  ]
+}

@@ -174,3 +174,29 @@
 
   window.DNAWebMenu = { open: openDnaWebSection, close: closeDnaWebSection, refresh: renderSubmenu };
 })();
+
+
+  function currentHubThemePayload() {
+    const attrTheme = document.documentElement.getAttribute("data-theme");
+    const isLight = attrTheme === "light" || document.body?.classList.contains("theme-light");
+    const theme = isLight ? "light" : "dark";
+    const accent = window.settingsState?.appearance?.accentColor || localStorage.getItem("dna_hub_accent") || "gold";
+    return { type: "dna-hub-theme", theme, accent };
+  }
+
+  window.pushThemeToIframe = function pushThemeToIframe() {
+    const iframe = document.getElementById("dna-web-iframe");
+    if (!iframe) return;
+    const payload = currentHubThemePayload();
+    iframe.style.background = payload.theme === "light" ? "#f8fafc" : "#070b12";
+    if (iframe.contentWindow) {
+      try {
+        iframe.contentWindow.postMessage(payload, "*");
+      } catch (e) {}
+    }
+  }
+
+  window.addEventListener("message", (ev) => {
+    if (ev?.data?.type === "dna-web-ready") pushThemeToIframe();
+  });
+  setInterval(pushThemeToIframe, 3000);

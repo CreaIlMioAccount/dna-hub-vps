@@ -1,3 +1,30 @@
+
+let __skipAppearancePersist = false;
+let __persistAppearanceTimer = null;
+
+function persistAppearanceToHub() {
+    if (__skipAppearancePersist) return;
+    clearTimeout(__persistAppearanceTimer);
+    __persistAppearanceTimer = setTimeout(() => {
+        const payload = {
+            appearance: {
+                theme: settingsState?.appearance?.theme || "dark",
+                accent: settingsState?.appearance?.accentColor || "gold",
+                compact_ui: Boolean(settingsState?.appearance?.compactSidebar),
+                animations: settingsState?.appearance?.animations ?? true
+            },
+            quick: {
+                dark_theme: (settingsState?.appearance?.theme || "dark") === "dark"
+            }
+        };
+        fetch("/api/settings", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        }).catch(() => {});
+    }, 120);
+}
+
 // frontend/js/app.js
 
 // --- HELPER SICUREZZA E RETE ---
@@ -456,13 +483,17 @@ async function loadRecentActivities() {
             return;
         }
 
-        container.innerHTML = items.map(item => `
-            <div class="flex items-center gap-3">
-                <span class="w-2 h-2 rounded-full shrink-0 ${getActivityDotClass(item.status)}"></span>
-                <span class="truncate">${escapeHtml(item.title)}</span>
-                <span class="ml-auto text-[10px] shrink-0">${escapeHtml(item.date)}</span>
-            </div>
-        `).join('');
+        const nextHtml = items.map(item => `
+         <div class="flex items-center gap-3">
+             <span class="w-2 h-2 rounded-full shrink-0 ${getActivityDotClass(item.status)}"></span>
+             <span class="truncate">${escapeHtml(item.title)}</span>
+             <span class="ml-auto text-[10px] shrink-0">${escapeHtml(item.date)}</span>
+         </div>
+     `).join('');
+     if (container.dataset.lastHtml !== nextHtml) {
+         container.dataset.lastHtml = nextHtml;
+         container.innerHTML = nextHtml;
+     }
     } catch (error) {
         container.innerHTML = `<div class="text-red-400 text-xs">Impossibile caricare le attività.</div>`;
     }
@@ -1280,7 +1311,7 @@ async function renderServiceDetail() {
                                 <span class="text-white font-semibold">${cpuPct}%</span>
                             </div>
                             <div class="w-full bg-[#2a2e3f] h-2 rounded-full overflow-hidden">
-                                <div class="bg-blue-500 h-full rounded-full transition-all duration-300" style="width: ${cpuPct}%"></div>
+                                <div class="bg-blue-500 h-full rounded-full " style="width: ${cpuPct}%"></div>
                             </div>
                         </div>
 
@@ -1290,7 +1321,7 @@ async function renderServiceDetail() {
                                 <span class="text-white font-semibold">${srv.ram_mb} MB</span>
                             </div>
                             <div class="w-full bg-[#2a2e3f] h-2 rounded-full overflow-hidden">
-                                <div class="bg-purple-500 h-full rounded-full transition-all duration-300" style="width: ${ramPct}%"></div>
+                                <div class="bg-purple-500 h-full rounded-full " style="width: ${ramPct}%"></div>
                             </div>
                         </div>
                     </div>
@@ -3338,6 +3369,7 @@ function applyAccentColor(colorName) {
     try {
         localStorage.setItem('dna_hub_accent', key);
     } catch (e) {}
+    persistAppearanceToHub();
 }
 
 function applyThemeMode(isDark) {
@@ -3352,6 +3384,7 @@ function applyThemeMode(isDark) {
     try {
         localStorage.setItem('dna_hub_theme', mode);
     } catch (e) {}
+    persistAppearanceToHub();
 }
 
 function initSavedTheme() {
@@ -3466,7 +3499,14 @@ async function loadSettingsView() {
         console.warn('Uso impostazioni locali di default:', err);
     }
 
-    applyThemeMode(settingsState.quick.darkTheme);
+    try {
+     const lsTheme = localStorage.getItem('dna_hub_theme');
+     if (lsTheme === 'light' || lsTheme === 'dark') {
+         settingsState.appearance.theme = lsTheme;
+         settingsState.quick.darkTheme = (lsTheme === 'dark');
+     }
+ } catch (e) {}
+ applyThemeMode(settingsState.quick.darkTheme);
     applyAccentColor(settingsState.appearance.accentColor);
     settingsSnapshot = cloneSettings(settingsState);
     renderSettingsAll();
@@ -4197,6 +4237,13 @@ async function saveSettingsChanges() {
             const data = await res.json();
             settingsState = hydrateSettingsFromBackend(data);
         }
+        try {
+            const lsTheme = localStorage.getItem('dna_hub_theme');
+            if (lsTheme === 'light' || lsTheme === 'dark') {
+                settingsState.appearance.theme = lsTheme;
+                settingsState.quick.darkTheme = (lsTheme === 'dark');
+            }
+        } catch (e) {}
         applyThemeMode(settingsState.quick.darkTheme);
         applyAccentColor(settingsState.appearance.accentColor);
         settingsSnapshot = cloneSettings(settingsState);

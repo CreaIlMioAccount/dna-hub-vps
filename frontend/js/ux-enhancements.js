@@ -1,3 +1,29 @@
+
+let __lastAppliedThemeSig = "";
+function __dnaSyncThemeAndAccent(themeMode, accentKey) {
+    const mode = themeMode === "light" ? "light" : "dark";
+    const acc = accentKey || activeAccentKey || "gold";
+    const sig = mode + "|" + acc;
+    if (sig === __lastAppliedThemeSig && document.documentElement.getAttribute("data-theme") === mode) {
+        return;
+    }
+    __lastAppliedThemeSig = sig;
+    document.documentElement.setAttribute("data-theme", mode);
+    if (window.settingsState && window.settingsState.appearance) {
+        window.settingsState.appearance.theme = mode;
+        window.settingsState.appearance.accentColor = acc;
+    }
+    if (typeof window.pushThemeToIframe === "function") {
+        try { window.pushThemeToIframe(); } catch (e) {}
+    }
+    const iframe = document.getElementById("dna-web-iframe");
+    if (iframe && iframe.contentWindow) {
+        try {
+            iframe.contentWindow.postMessage({ type: "dna-hub-theme", theme: mode, accent: acc }, "*");
+        } catch (e) {}
+    }
+}
+
 // frontend/js/ux-enhancements.js
 // Potenziamenti UX: Toast, Centro Notifiche, Command Palette (Ctrl+K), Densità,
 // Tema Chiaro/Scuro, Colore Primario (Default Gold), Logo Dinamico, Tooltip, Stati Critici e Pulsanti Info ("i" SVG)
@@ -542,6 +568,7 @@
         }
 
         syncBrandLogoTheme(activeAccentKey);
+        __dnaSyncThemeAndAccent(dark ? 'dark' : 'light', activeAccentKey);
         if (typeof window.renderSettingsKpis === 'function') {
             try { window.renderSettingsKpis(); } catch (e) {}
         }
@@ -1319,7 +1346,7 @@
         document.querySelectorAll('span').forEach(el => {
             const txt = (el.textContent || '').trim().toLowerCase();
             if (txt.includes('non attivo') || txt.includes('offline') || txt.includes('errore')) {
-                el.classList.add('animate-pulse');
+                // animate-pulse disattivato
             } else {
                 el.classList.remove('animate-pulse');
             }
@@ -1374,7 +1401,7 @@
 
         const observer = new MutationObserver(() => {
             clearTimeout(window.__dnaInfoDebounce);
-            window.__dnaInfoDebounce = setTimeout(runUiEnhancementsPass, 180);
+            window.__dnaInfoDebounce = setTimeout(runUiEnhancementsPass, 800);
         });
         observer.observe(document.body, { childList: true, subtree: true });
     }
@@ -1399,3 +1426,4 @@
     window.dnaOpenInfoModal = openInfoModal;
     window.dnaSyncBrandLogoTheme = syncBrandLogoTheme;
 })();
+
