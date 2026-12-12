@@ -56,3 +56,15 @@
 - **Header anti-loop**: `X-Sync-Origin` (`dna_hub` / `dna_web`) impedisce il rimbalzo infinito tra i due backend.
 - **Da `dna_hub` (`:8000`) a `dna_web` (`:8002`)**: `create_project`, `update_project` e `delete_project` inoltrano l'evento tramite `_forward_to_web_v2` verso `http://127.0.0.1:8002/api/internal/sync/project` con `X-Sync-Origin: dna_hub`.
 - **Da `dna_web` (`:8002`) a `dna_hub` (`:8000`)**: `add_domain` e `delete_domain` inoltrano tramite `_forward_to_hub_v2` verso `http://127.0.0.1:8000` con `X-Sync-Origin: dna_web`, salvo quando la richiesta proviene già da `dna_hub`.
+
+---
+
+## Stato di chiusura release (`v1.0-bidi-sync` — 12/12/2026)
+
+- **Esito generale**: Versione **chiusa e operativa**, ma **non al 100%** (stima ~95%): servizi `systemd` attivi (`dna-hub.service` su `:8000` e `dna-web.service` su `:8002`), sincronizzazione bidirezionale attiva con anti-loop `X-Sync-Origin` e tag Git `v1.0-bidi-sync` allineati.
+- **Mobile & UX**: inserito `js/mobile-sidebar-toggle.js` in `dna_hub` e `dna_web` (con supporto anche a `iframe` dello stesso origin, icona hamburger/chiusura, backdrop, chiusura al click esterno/`Escape`/voce menu e contenimento dell'overflow orizzontale).
+
+### Rifiniture da riprendere al prossimo passaggio (non bloccanti)
+1. **Scroll orizzontale su Web Hub / embed**: verificare in vista stretta se residuano singoli elementi interni (grafici, barre schede o tabelle dentro `dna_web` / `iframe`) con `scrollWidth > innerWidth`.
+2. **Pulizia albero Git & tag per componente**: valutare il commit/ripristino dei file runtime (`activities.json`, `settings_latest.json`, `domains.json`), l'allineamento dei puntatori dei sottomoduli (`dna_hub`, `dna_web`) e l'uso di tag distinti per componente se necessario.
+3. **Rifinitura fine UX mobile**: calibrare ulteriormente spaziature, z-index e comportamento del menu rispetto ai controlli nativi dell'header in base all'uso reale su smartphone e tablet.
