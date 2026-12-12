@@ -51,3 +51,8 @@
   * `dna_hub` (`:8000`) gestisce in autonomia file, servizi, SSL, progetti, knowledge e terminale della VPS.
 * **Fuori perimetro di questa chiusura (rimandato alla prossima fase):**
   * Sincronizzazione bidirezionale completa (CRUD reciproco automatico tra `:8002` e `:8000` su tutte le entità con risoluzione conflitti e protezione anti-loop).
+
+## Sincronizzazione Bidirezionale DNA Hub (:8000) <-> DNA Web (:8002)
+- **Header anti-loop**: `X-Sync-Origin` (`dna_hub` / `dna_web`) impedisce il rimbalzo infinito tra i due backend.
+- **Da `dna_hub` (`:8000`) a `dna_web` (`:8002`)**: `create_project`, `update_project` e `delete_project` inoltrano l'evento tramite `_forward_to_web_v2` verso `http://127.0.0.1:8002/api/internal/sync/project` con `X-Sync-Origin: dna_hub`.
+- **Da `dna_web` (`:8002`) a `dna_hub` (`:8000`)**: `add_domain` e `delete_domain` inoltrano tramite `_forward_to_hub_v2` verso `http://127.0.0.1:8000` con `X-Sync-Origin: dna_web`, salvo quando la richiesta proviene già da `dna_hub`.
