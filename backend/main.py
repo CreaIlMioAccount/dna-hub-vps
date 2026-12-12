@@ -1,3 +1,4 @@
+from fastapi import Header
 import copy
 import hashlib
 import json
@@ -501,7 +502,7 @@ class NewProjectRequest(BaseModel):
 
 
 @app.post("/api/projects")
-def create_project(req: NewProjectRequest):
+def create_project(req: NewProjectRequest, x_sync_origin: str | None = Header(default=None)):
     """Crea un nuovo progetto, predispone la cartella su disco e registra l'attività."""
     projects = load_projects()
     project_id = slugify_id(req.name)
@@ -546,6 +547,7 @@ def create_project(req: NewProjectRequest):
     projects.append(new_project)
     save_projects(projects)
     log_activity("create", f"Nuovo progetto creato – {new_project['name']}", "info")
+    _forward_to_web_v2({"action": "upsert", "id": new_project["id"], "name": new_project["name"], "domain": new_project["domain"], "status": new_project["status"]}, x_sync_origin)
     return {
         "status": "success",
         "message": f"Progetto '{new_project['name']}' creato con successo! Cartella: {project_path or BASE_DIR}",
@@ -558,7 +560,7 @@ class DeleteProjectRequest(BaseModel):
 
 
 @app.post("/api/projects/delete")
-def delete_project(req: DeleteProjectRequest):
+def delete_project(req: DeleteProjectRequest, x_sync_origin: str | None = Header(default=None)):
     """Rimuove un progetto dall'elenco e, se interna a BASE_DIR, elimina anche la cartella."""
     projects = load_projects()
     project_to_delete = next((p for p in projects if p["id"] == req.project_id), None)
@@ -586,6 +588,7 @@ def delete_project(req: DeleteProjectRequest):
         else f"Progetto '{project_to_delete['name']}' rimosso dall'elenco."
     )
     log_activity("delete", f"Progetto eliminato – {project_to_delete['name']}", "warning")
+    _forward_to_web_v2({"action": "delete", "id": project_to_delete["id"], "name": project_to_delete["name"], "domain": project_to_delete.get("domain", "")}, x_sync_origin)
     return {"status": "success", "message": msg}
 
 
@@ -601,7 +604,7 @@ class UpdateProjectRequest(BaseModel):
 
 
 @app.post("/api/projects/update")
-def update_project(req: UpdateProjectRequest):
+def update_project(req: UpdateProjectRequest, x_sync_origin: str | None = Header(default=None)):
     """Aggiorna i metadati di un progetto esistente."""
     projects = load_projects()
     project_found = False
@@ -629,6 +632,7 @@ def update_project(req: UpdateProjectRequest):
 
     save_projects(projects)
     log_activity("update", f"Progetto aggiornato – {updated_item['name']}", "info")
+    _forward_to_web_v2({"action": "upsert", "id": updated_item["id"], "name": updated_item["name"], "domain": updated_item["domain"], "status": updated_item["status"]}, x_sync_origin)
     return {
         "status": "success",
         "message": f"Progetto '{updated_item['name']}' aggiornato con successo!",
@@ -2640,3 +2644,12 @@ async def check_auth(request: Request):
         return {"authenticated": True}
     return {"authenticated": False}
     
+# --- BIDI_HUB_SYNC_START ---
+import urllib.request as _hu, json as _hj
+def _forward_to_web_v2(payload: dict, origin: str | None = None) -> None:
+    if origin == "dna_web": return
+    try:
+        req = _hu.Request("http://127.0.0.1:8002/api/internal/sync/project", data=_hj.dumps(payload).encode(), headers={"Content-Type": "application/json", "X-Sync-Origin": "dna_hub"}, method="POST")
+        _hu.urlopen(req, timeout=2.0).close()
+    except Exception: pass
+# --- BIDI_HUB_SYNC_END ---
