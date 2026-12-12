@@ -487,3 +487,19 @@ body.theme-light .dna-info-card {
   line-height: 1.55;
   opacity: 0.92;
 }
+
+/* --- RESPONSIVE_POLISH_START --- */
+@media (max-width: 900px) {
+  .app-shell, .layout, .main-grid, [class*="grid"] {
+    grid-template-columns: 1fr !important;
+  }
+  .sidebar, aside {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+}
+html, body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+/* --- RESPONSIVE_POLISH_END --- */

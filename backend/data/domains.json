@@ -110,6 +110,18 @@
   "activities": [
     {
       "title": "Dominio rimosso",
+      "target": "test-bidi-sync.it",
+      "time": "Adesso",
+      "kind": "info"
+    },
+    {
+      "title": "Nuovo dominio aggiunto",
+      "target": "test-bidi-sync.it",
+      "time": "Adesso",
+      "kind": "add"
+    },
+    {
+      "title": "Dominio rimosso",
       "target": "test-bidi-8002.it",
       "time": "Adesso",
       "kind": "info"
