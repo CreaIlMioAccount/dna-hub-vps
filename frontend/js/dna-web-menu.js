@@ -75,8 +75,21 @@
       parentBtn.classList.remove("text-slate-400");
       parentBtn.classList.add("bg-blue-600", "text-white", "shadow-sm");
     }
-    renderSubmenu();
-  }
+    if (typeof window.setHeaderInfo === "function") {
+  try {
+    window.setHeaderInfo(
+      "DNA Web",
+      "Sezione " + target.label + " — Gestione domini, siti, SEO, analytics e performance.",
+      "fa-solid fa-globe"
+    );
+  } catch (e) {}
+}
+const badgeEl = document.getElementById("header-module-badge") || document.getElementById("dna-header-badge");
+if (badgeEl) {
+  badgeEl.textContent = target.label;
+}
+renderSubmenu();
+}
 
   function closeDnaWebSection() {
     if (!activeSection) return;

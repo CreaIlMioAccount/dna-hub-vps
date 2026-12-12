@@ -1295,6 +1295,11 @@ function __dnaSyncThemeAndAccent(themeMode, accentKey) {
 
     // --- 5. MICRO-INTERAZIONI: TOOLTIP HELP, STATI CRITICI & CONTESTO HEADER ---
     function syncHeaderContext() {
+        // GUARDIA SUPREMA: se siamo in DNA WEB, non toccare assolutamente il breadcrumb
+        if (window.__dnaWebActiveSection) {
+            return;
+        }
+
         const sectionEl = document.getElementById('dna-header-section');
         const badgeEl = document.getElementById('dna-header-badge');
         const clockEl = document.getElementById('dna-header-clock');
@@ -1307,7 +1312,9 @@ function __dnaSyncThemeAndAccent(themeMode, accentKey) {
         }
 
         if (!sectionEl) return;
+        
         const hash = (window.location.hash || '').replace(/^#/, '').toLowerCase();
+        
         let current = { label: 'Control Room', badge: 'Produzione' };
 
         if (hash.includes('settings')) current = { label: 'Impostazioni', badge: 'Configurazione' };
